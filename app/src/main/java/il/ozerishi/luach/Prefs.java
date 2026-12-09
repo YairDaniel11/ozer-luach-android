@@ -70,6 +70,10 @@ final class Prefs {
     static int day30(Context c) { return clamp(sp(c).getInt("day30", D30_BOTH), 3); }
     static void setDay30(Context c, int v) { sp(c).edit().putInt("day30", v).apply(); }
 
+    static Rules.Settings rules(Context c) {
+        return new Rules.Settings(adarYahrzeit(c), adarOther(c), day30(c));
+    }
+
     static int morning(Context c) { return clamp(sp(c).getInt("morning", 2), MORNING_MIN.length); }
     static void setMorning(Context c, int v) { sp(c).edit().putInt("morning", v).apply(); }
 

@@ -65,8 +65,20 @@ public class DayActivity extends Base {
         scroll.scrollTo(0, 0);
     }
 
-    /** תוספת לבנייה ממחלקות יורשות (אירועים - בשלב 2). */
-    void addExtra(LinearLayout body, long rd) { }
+    /** האירועים של היום, וכפתור לאירוע חדש. */
+    void addExtra(LinearLayout body, final long rd) {
+        body.addView(ui.section("אירועים"));
+        Rules.Settings s = Prefs.rules(this);
+        for (final Event e : Store.get(this).all()) {
+            if (Rules.occurrences(e, rd, rd, s).isEmpty()) continue;
+            item(body, Rules.label(e, rd), e.dateText() + (e.note.length() > 0 ? " · " + e.note : ""), new View.OnClickListener() {
+                @Override public void onClick(View v) { EventActivity.open(DayActivity.this, e.id); }
+            });
+        }
+        item(body, "+ אירוע חדש ביום הזה (2)", null, new View.OnClickListener() {
+            @Override public void onClick(View v) { EventActivity.create(DayActivity.this, rd); }
+        });
+    }
 
     void build() {
         body.removeAllViews();
@@ -168,6 +180,9 @@ public class DayActivity extends Base {
                 return true;
             case KeyEvent.KEYCODE_POUND:
                 chooseCity();
+                return true;
+            case KeyEvent.KEYCODE_2:
+                EventActivity.create(this, rd);
                 return true;
             default:
                 return super.onKeyDown(keyCode, event);

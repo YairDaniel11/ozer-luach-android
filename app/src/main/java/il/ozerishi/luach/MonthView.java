@@ -62,6 +62,11 @@ final class MonthView extends View {
 
     boolean greg() { return greg; }
 
+    /** היום הראשון והאחרון שמוצגים ברשת (כולל ימים מהחודשים הסמוכים). */
+    long firstCell() { return first; }
+
+    long lastCell() { return first + rows * 7L - 1; }
+
     /** קובע מצב (עברי/לועזי) ויום נבחר, ובונה את החודש שמכיל אותו. */
     void show(long rd, boolean gregMode) {
         greg = gregMode;

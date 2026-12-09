@@ -1,0 +1,116 @@
+package il.ozerishi.luach;
+
+import android.os.Bundle;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * רשימת אירועים: הקרובים (לפי המופע הבא) או כולם (לפי שם), עם סינון לפי סוג.
+ * מקשים: # - החלפת סינון, 2 - אירוע חדש.
+ */
+public class ListActivity extends Base {
+    private static final String[] FILTERS = {"כל האירועים", "ימי זיכרון", "ימי הולדת", "אירועים אחרים"};
+    private int filter;
+    private boolean byName;
+    private LinearLayout list;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        LinearLayout actions = topBar("אירועים", null);
+        action(actions, "סינון", new View.OnClickListener() {
+            @Override public void onClick(View v) { chooseFilter(); }
+        });
+        action(actions, "+", new View.OnClickListener() {
+            @Override public void onClick(View v) { EventActivity.create(ListActivity.this, MainActivity.today()); }
+        }).setContentDescription("אירוע חדש");
+        ScrollView sv = new ScrollView(this);
+        list = ui.column();
+        sv.addView(list);
+        root.addView(sv, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        build();
+    }
+
+    private boolean matches(Event e) {
+        switch (filter) {
+            case 1: return e.kind == Event.YAHRZEIT;
+            case 2: return e.kind == Event.BIRTHDAY;
+            case 3: return e.kind == Event.GENERAL;
+            default: return true;
+        }
+    }
+
+    private void build() {
+        list.removeAllViews();
+        final long today = MainActivity.today();
+        Rules.Settings s = Prefs.rules(this);
+        List<Event> all = new ArrayList<>();
+        for (Event e : Store.get(this).all()) if (matches(e)) all.add(e);
+        final java.util.Map<Long, Long> next = new java.util.HashMap<>();
+        for (Event e : all) next.put(e.id, Rules.next(e, today, s));
+        Collections.sort(all, new Comparator<Event>() {
+            @Override public int compare(Event a, Event b) {
+                if (byName) return a.title.compareTo(b.title);
+                long x = next.get(a.id), y = next.get(b.id);
+                if (x < 0) x = Long.MAX_VALUE;
+                if (y < 0) y = Long.MAX_VALUE;
+                return x < y ? -1 : x > y ? 1 : a.title.compareTo(b.title);
+            }
+        });
+        item(list, "מיון: " + (byName ? "לפי שם" : "לפי המועד הקרוב") + " · " + FILTERS[filter], "לחיצה - החלפת המיון; # - סינון",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        byName = !byName;
+                        build();
+                    }
+                });
+        if (all.isEmpty()) {
+            item(list, "אין אירועים", "להוספה: הכפתור +, או 2 במקשים", null);
+            return;
+        }
+        for (final Event e : all) {
+            long n = next.get(e.id);
+            String when;
+            if (n < 0) when = "עבר";
+            else if (n == today) when = "היום";
+            else if (n == today + 1) when = "מחר";
+            else when = "בעוד " + (n - today) + " ימים";
+            String sub = e.dateText() + (n >= 0 ? " · " + when + " (" + DayInfo.greg(n) + ")" : " · " + when);
+            item(list, n >= 0 ? Rules.label(e, n) : e.title, sub, new View.OnClickListener() {
+                @Override public void onClick(View v) { EventActivity.open(ListActivity.this, e.id); }
+            });
+        }
+    }
+
+    private void chooseFilter() {
+        ui.choose("סינון", FILTERS, filter, new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                filter = i;
+                build();
+            }
+        });
+    }
+
+    @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_POUND) {
+            chooseFilter();
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_2) {
+            EventActivity.create(this, MainActivity.today());
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+}
