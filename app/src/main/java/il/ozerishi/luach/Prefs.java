@@ -1,0 +1,109 @@
+package il.ozerishi.luach;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/** העדפות המשתמש. מפתח חדש - להוסיף גם ל-Backup.PREF_KEYS (או להסביר למה לא). */
+final class Prefs {
+    private Prefs() {}
+
+    static final int MODE_SYSTEM = 0, MODE_LIGHT = 1, MODE_DARK = 2;
+    static final String[] MODE_NAMES = {"לפי המערכת", "בהיר", "כהה"};
+    static final String[] SIZE_NAMES = {"רגיל", "גדול", "גדול מאוד"};
+    static final float[] SIZES = {1.0f, 1.18f, 1.36f};
+
+    /** כלל אדר לאירוע שנתי שנקבע ב"אדר" (שנה פשוטה) כשהשנה מעוברת. */
+    static final String[] ADAR_NAMES = {"אדר א'", "אדר ב'", "בשני האדרים"};
+    static final int ADAR_I = 0, ADAR_II = 1, ADAR_BOTH = 2;
+    /** כלל יום ל' כשבחודש יש רק 29 ימים (חשוון, כסלו, אדר א'). */
+    static final String[] DAY30_NAMES = {"כ\"ט באותו חודש", "א' בחודש שאחריו", "בשני הימים"};
+    static final int D30_29 = 0, D30_NEXT = 1, D30_BOTH = 2;
+
+    static final String[] MORNING_NAMES = {"6:00", "7:00", "8:00", "9:00", "10:00"};
+    static final int[] MORNING_MIN = {360, 420, 480, 540, 600};
+    /** תזכורת "ערב קודם": שעה לפני השקיעה (לפי העיר), או שעה קבועה. */
+    static final String[] EVENING_NAMES = {"שעה לפני השקיעה", "16:00", "17:00", "18:00", "19:00", "20:00"};
+    static final int[] EVENING_MIN = {-60, 960, 1020, 1080, 1140, 1200};
+
+    static final String[] RAMBAM_NAMES = {"פרק אחד ושלושה פרקים", "פרק אחד ליום", "שלושה פרקים ליום"};
+    static final String[] START_NAMES = {"לוח עברי (חודש עברי)", "לוח לועזי (חודש לועזי)"};
+
+    private static SharedPreferences sp(Context c) {
+        return c.getSharedPreferences("luach", Context.MODE_PRIVATE);
+    }
+
+    static SharedPreferences store(Context c) {
+        return sp(c);
+    }
+
+    private static int clamp(int v, int n) {
+        return v < 0 || v >= n ? 0 : v;
+    }
+
+    static int palette(Context c) { return sp(c).getInt("palette", 2); }
+    static void setPalette(Context c, int v) { sp(c).edit().putInt("palette", v).apply(); }
+
+    static int mode(Context c) { return sp(c).getInt("mode", MODE_SYSTEM); }
+    static void setMode(Context c, int v) { sp(c).edit().putInt("mode", v).apply(); }
+
+    static int textSize(Context c) { return sp(c).getInt("size", 0); }
+    static void setTextSize(Context c, int v) { sp(c).edit().putInt("size", v).apply(); }
+
+    /** עיר לזמני היום (אינדקס ב-Zmanim.CITIES). */
+    static int city(Context c) { return clamp(sp(c).getInt("city", 0), Zmanim.CITIES.length); }
+    static void setCity(Context c, int v) { sp(c).edit().putInt("city", v).apply(); }
+
+    /** הדלקת נרות: אינדקס ב-Zmanim.CANDLE_NAMES. */
+    static int candles(Context c) { return clamp(sp(c).getInt("candles", 0), Zmanim.CANDLE_NAMES.length); }
+    static void setCandles(Context c, int v) { sp(c).edit().putInt("candles", v).apply(); }
+
+    /** המסך הראשי מציג חודש עברי (false) או לועזי (true). */
+    static boolean gregMode(Context c) { return sp(c).getBoolean("greg_mode", false); }
+    static void setGregMode(Context c, boolean v) { sp(c).edit().putBoolean("greg_mode", v).apply(); }
+
+    static int adarYahrzeit(Context c) { return clamp(sp(c).getInt("adar_yahrzeit", ADAR_BOTH), 3); }
+    static void setAdarYahrzeit(Context c, int v) { sp(c).edit().putInt("adar_yahrzeit", v).apply(); }
+
+    static int adarOther(Context c) { return clamp(sp(c).getInt("adar_other", ADAR_BOTH), 3); }
+    static void setAdarOther(Context c, int v) { sp(c).edit().putInt("adar_other", v).apply(); }
+
+    static int day30(Context c) { return clamp(sp(c).getInt("day30", D30_BOTH), 3); }
+    static void setDay30(Context c, int v) { sp(c).edit().putInt("day30", v).apply(); }
+
+    static int morning(Context c) { return clamp(sp(c).getInt("morning", 2), MORNING_MIN.length); }
+    static void setMorning(Context c, int v) { sp(c).edit().putInt("morning", v).apply(); }
+
+    static int evening(Context c) { return clamp(sp(c).getInt("evening", 0), EVENING_MIN.length); }
+    static void setEvening(Context c, int v) { sp(c).edit().putInt("evening", v).apply(); }
+
+    static int rambam(Context c) { return clamp(sp(c).getInt("rambam", 0), RAMBAM_NAMES.length); }
+    static void setRambam(Context c, int v) { sp(c).edit().putInt("rambam", v).apply(); }
+
+    /** הזמן האחרון שעד אליו נשלחו תזכורות (כדי לא לשלוח פעמיים, ולהשלים תזכורות שהוחמצו בזמן כיבוי). */
+    static long lastFired(Context c) { return sp(c).getLong("last_fired", 0); }
+    static void setLastFired(Context c, long t) { sp(c).edit().putLong("last_fired", t).apply(); }
+
+    static boolean autoUpdate(Context c) { return sp(c).getBoolean("auto_update", true); }
+    static void setAutoUpdate(Context c, boolean v) { sp(c).edit().putBoolean("auto_update", v).apply(); }
+
+    static long lastUpdateCheck(Context c) { return sp(c).getLong("update_check", 0); }
+    static void setLastUpdateCheck(Context c, long t) { sp(c).edit().putLong("update_check", t).apply(); }
+
+    static String postponedTag(Context c) { return sp(c).getString("postponed_tag", ""); }
+    static long postponedAt(Context c) { return sp(c).getLong("postponed_at", 0); }
+    static void setPostponed(Context c, String tag, long at) {
+        sp(c).edit().putString("postponed_tag", tag).putLong("postponed_at", at).apply();
+    }
+
+    /** גיבוי אוטומטי אחרי כל שינוי באירועים. */
+    static boolean autoBackup(Context c) { return sp(c).getBoolean("auto_backup", true); }
+    static void setAutoBackup(Context c, boolean v) { sp(c).edit().putBoolean("auto_backup", v).apply(); }
+
+    /** כבר הוצעה שחזור מגיבוי כשהרשימה ריקה (פעם אחת). */
+    static boolean restoreOffered(Context c) { return sp(c).getBoolean("restore_offered", false); }
+    static void setRestoreOffered(Context c) { sp(c).edit().putBoolean("restore_offered", true).apply(); }
+
+    /** מזהה לוח המערכת שאליו ייצאנו (CalendarContract), או -1. */
+    static long sysCalendar(Context c) { return sp(c).getLong("sys_calendar", -1); }
+    static void setSysCalendar(Context c, long id) { sp(c).edit().putLong("sys_calendar", id).apply(); }
+}

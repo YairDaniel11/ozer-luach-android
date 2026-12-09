@@ -1,0 +1,62 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'il.ozerishi.luach'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "il.ozerishi.luach"
+        minSdk 19
+        targetSdk 36
+        versionCode 1
+        versionName "v1.0"
+        // אייקונים וקטוריים: מתחת ל-API 21 נוצרים מהם קובצי PNG בזמן הבנייה
+        vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
+    }
+
+    // בדיקות יחידה ב-JVM (app/src/test): מחלקות android.* הן סטאבים שמחזירים ערכי ברירת מחדל
+    testOptions {
+        unitTests.returnDefaultValues = true
+        unitTests.all {
+            testLogging {
+                events 'failed'
+                exceptionFormat 'full'
+            }
+        }
+    }
+
+    // אותו מפתח חתימה כמו בעוזר: עדכון מעל הגרסה הקודמת, והרשאת signature של ממשק החיבור (Link)
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+    }
+
+    applicationVariants.all { variant ->
+        variant.outputs.all { output ->
+            outputFileName = "${rootProject.name}.apk"
+        }
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}

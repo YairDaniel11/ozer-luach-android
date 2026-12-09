@@ -1,0 +1,31 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+# לוח (`il.ozerishi.luach`)
+
+לוח שנה עברי ולועזי עם אירועים ותזכורות - אפליקציה נלווית ל"עוזר אישי" (מאגר `YairDaniel11/ozer-ishi-android`), ומחליפה את HebQin (`com.sec.jewishcalendar`) של ה-Qin. עובדת לגמרי לבד: בלי העוזר, בלי רשת (חוץ מבדיקת עדכונים) ובלי root. Java, minSdk 19, compileSdk/targetSdk 36, בלי AndroidX ובלי XML לממשק. מכשיר יעד: Xiaomi/Duoqin Qin 1S+ (מקשים, 2 ליבות, 512MB). כל התקשורת עם המשתמש - בעברית בלבד. מסמך-האם: `docs/ecosystem.md` במאגר העוזר (פרקים 0-2 ו-5).
+
+## בנייה
+- רק ב-GitHub Actions (`.github/workflows/build.yml`). לא לבנות מקומית ולא להוריד SDK/JDK/Gradle. job `test` (`gradle testDebugUnitTest`, JUnit 4 ב-`app/src/test`), ו-`app` תלוי בו.
+- כל push ל-main מפרסם Release `v1.N` (N = מספר תגיות `v1.*` שכבר קיימות), `versionName` זהה, `versionCode` = מספר הריצה. ה-APK נקרא `ozer-luach.apk` (`rootProject.name`) - לא לשנות: העדכון מתוך האפליקציה מחפש את ה-Release האחרון. לעקוב: `gh run list -L 1`, `gh run view <id> --log-failed` (NetFree מנתק לפעמים - לנסות שוב).
+- AGP 8.9.1, Gradle 8.11.1 (בשני מקומות ב-workflow), בלי wrapper. חתימה: `app/debug.keystore` - **אותו קובץ כמו בעוזר** (סיסמה `android`). בלעדיו העדכון מעל גרסה קודמת וההרשאה `il.ozerishi.permission.LINK` (signature) לא עובדים. המפתח ציבורי - סיכון ידוע ומקובל (ecosystem 1.4), ולכן ה-Link חושף רק מה שהפקודות צריכות.
+- `testOptions.unitTests.returnDefaultValues = true`: מחלקות אנדרואיד (כולל org.json) הן סטאבים בבדיקות - לבדוק רק פונקציות טהורות (לכן יש `Json` משלנו).
+- אייקון: וקטור ב-`res/drawable` (נהפך ל-PNG בבנייה מתחת ל-API 21) + adaptive ב-`drawable-anydpi-v26`.
+
+## קוד משותף (מועתק, לא ספרייה)
+מועתקים מהעוזר, commit 9f4977b, עם הערה בראש הקובץ: `Ui`, `Files` (בלי ZIM), `Updater` (מול ה-Releases של המאגר הזה), `HebDate`, `Holidays`, `Parasha`, `Zmanim`, `SunTimes`, `DafYomi`, `RambamYomi`, `DateTalk` (+`HebNum`; `gematria` הועבר לתוכו מ-Tehillim), והבדיקות שלהם. **מקור האמת הוא העוזר**: תיקון באחד מחייב בדיקה בעוזר ובשאר האפליקציות הנלוות.
+
+## ארכיטקטורה
+- `Base` - בסיס לכל Activity: ערכת צבע, שורש RTL, `setFitsSystemWindows` ב-SDK 35+, פס עליון, ויצירה מחדש כשהמראה משתנה (`themeGen`).
+- `MainActivity` - חודש (`MonthView`, מצויר ב-Canvas: 7 עמודות מימין לשמאל, ראשון בימין) + פרטי היום הנבחר. מצב עברי/לועזי (`Prefs.gregMode`). מקשים: חצים יום/שבוע (ב-RTL שמאל = קדימה), אישור/5 פתיחת יום, 1/3 חודש, 7/9 שנה, ✱ היום, # עברי/לועזי, 0 קפיצה לתאריך (`Jump` על בסיס `DateTalk`), תפריט.
+- `DayActivity` - יום: `DayInfo` (חגים, חול המועד, ערבי חג, צומות, ראש חודש, עומר, פרשה), זמני היום לפי עיר, הדלקת נרות/צאת, דף יומי, רמב"ם. מקשים: שמאל/4 הבא, ימין/6 הקודם, ✱ היום, # עיר.
+- `DayInfo` - פונקציות טהורות מעל `Holidays`/`Parasha` (נבדקו מול hebcal בעוזר); `DayInfoTest`.
+- `SettingsActivity` - שורות בחירה (`ui.choose`/`ui.pick`), נבנה מחדש אחרי כל שינוי.
+
+## מלכודות
+- `nextFocusLeft/Right` פיזיים ולא מתהפכים ב-RTL. ב-`MonthView` החצים מטופלים ידנית.
+- `setBackgroundDrawable` מאפס padding - להגדיר אחרי.
+- `ContentProvider.call()` לא נבדק מול `android:permission` של ה-provider - לבדוק ידנית (`checkCallingPermission`).
+- קוד HebQin המפוענח קנייני: רק לעיון בהתנהגות ובמבנה הנתונים, לעולם לא להעתיק למאגר.
+- הכרעות הלכתיות (כלל אדר בשנה מעוברת, יום ל' בחודש חסר, לידה/פטירה אחרי השקיעה) - הגדרות עם ברירת מחדל ניטרלית ("בשני האדרים"/"בשני הימים"), ובממשק כתוב שההכרעה של המשתמש.
