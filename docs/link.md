@@ -77,6 +77,13 @@
 - **ארגומנטים:** `arg` (או extras `id`) הוא מספר האירוע, או extras `uid`.
 - **מחזירה:** `id`, `title`.
 
+## תאימות לעוזר (ecosystem 2.4)
+העוזר (`LuachLink`) קורא לממשק לפי הטבלה במסמך האקוסיסטם, והלוח מקבל גם את הצורה הזו:
+- `add` עם `repeat` = `heb_year`, `type` = `yahrzeit` / `birthday` / `other` (הסוג, ולא החזרה), `heb_month` כשם החודש כפי שנאמר ("שבט", "אדר", "אדר א'", "אדר ב'"), `source` = `ozer`. בתשובה גם `date`: טקסט להצגה של המופע הקרוב ("י' בשבט תשפ"ז (28.1.2027)").
+- בכל מופע ב-`json`, וב-`day`, יש גם `heb` (זהה ל-`hebrew`).
+- `upcoming` עם `type` = `other` = אירועים כלליים.
+- `id` ב-`delete` יכול להגיע כ-int, long או String.
+
 ## דוגמה (Java)
 ```java
 Bundle x = new Bundle();

@@ -76,7 +76,9 @@ final class LinkCore {
         m.put("type", Event.TYPE_KEYS[e.type]);
         m.put("kind", Event.KIND_KEYS[e.kind]);
         m.put("date", Event.iso(rd));
-        m.put("hebrew", HebDate.of(HebDate.toCalendar(rd)).toString());
+        String heb = HebDate.of(HebDate.toCalendar(rd)).toString();
+        m.put("hebrew", heb);
+        m.put("heb", heb); // השם בחוזה של העוזר (ecosystem 2.4)
         m.put("time", e.time < 0 ? null : Event.timeText(e.time));
         m.put("years", Rules.years(e, rd));
         m.put("note", e.note);
@@ -124,6 +126,7 @@ final class LinkCore {
         Map<String, Object> m = ok();
         m.put("date", Event.iso(rd));
         m.put("hebrew", d.heb.toString());
+        m.put("heb", d.heb.toString());
         m.put("weekday", DayInfo.DAYS[DayInfo.dow(rd)]);
         List<Object> labels = new ArrayList<Object>(d.labels);
         m.put("labels", Json.write(labels));
@@ -174,6 +177,7 @@ final class LinkCore {
         int n = Math.max(1, Math.min(MAX_N, num(x, "n", 5)));
         int days = Math.max(1, Math.min(MAX_RANGE, num(x, "days", MAX_RANGE)));
         String type = str(x, "type");
+        if ("other".equals(type)) type = "general";
         int kind = Event.indexOf(Event.KIND_KEYS, type, -1), rec = Event.indexOf(Event.TYPE_KEYS, type, -1);
         if (type != null && type.length() > 0 && kind < 0 && rec < 0) return err("type לא מוכר: " + type);
         final List<Object[]> pairs = new ArrayList<>();
@@ -203,19 +207,26 @@ final class LinkCore {
         if (title.length() > 200) return err("השם ארוך מדי");
         Event e = new Event();
         e.title = title.trim();
-        e.kind = Event.indexOf(Event.KIND_KEYS, str(x, "kind"), -2);
+        String t = str(x, "type"), k = str(x, "kind"), repeat = str(x, "repeat");
+        // חוזה העוזר (ecosystem 2.4): type = סוג האירוע (yahrzeit/birthday/other), repeat = החזרה (heb_year)
+        if (k == null && t != null && ("other".equals(t) || Event.indexOf(Event.KIND_KEYS, t, -1) >= 0)) {
+            k = "other".equals(t) ? "general" : t;
+            t = repeat == null ? null : "heb_year".equals(repeat) ? "heb_yearly" : repeat;
+        } else if (t == null && repeat != null) {
+            t = "heb_year".equals(repeat) ? "heb_yearly" : repeat;
+        }
+        e.kind = Event.indexOf(Event.KIND_KEYS, k, -2);
         if (e.kind == -2) {
-            if (str(x, "kind") != null) return err("kind לא מוכר: " + str(x, "kind"));
+            if (k != null) return err("סוג אירוע לא מוכר: " + k);
             e.kind = Event.GENERAL;
         }
-        String t = str(x, "type");
         e.type = Event.indexOf(Event.TYPE_KEYS, t, -2);
         if (e.type == -2) {
             if (t != null) return err("type לא מוכר: " + t);
             e.type = e.kind == Event.GENERAL ? Event.ONCE : Event.HEB_YEARLY;
         }
         String date = str(x, "date");
-        int hm = num(x, "heb_month", 0), hd = num(x, "heb_day", 0);
+        int hm = hebMonth(x.get("heb_month")), hd = num(x, "heb_day", 0);
         if (date != null) {
             long rd = Event.parseIso(date);
             if (rd < 0) return err("תאריך לא תקין: " + date + " (צריך yyyy-MM-dd)");
@@ -255,16 +266,38 @@ final class LinkCore {
         e.remind = rem == null ? (e.kind == Event.GENERAL ? Event.R_MORNING : Event.R_EVENING) : Event.parseRemind(rem);
         String note = str(x, "note");
         e.note = note == null ? "" : note.trim();
-        e.source = "link";
+        e.source = str(x, "source") != null ? str(x, "source") : "link";
         repo.put(e);
         Map<String, Object> m = ok();
         m.put("id", e.id);
         m.put("uid", e.uid);
         long nx = Rules.next(e, today, s);
         m.put("next", nx < 0 ? "" : Event.iso(nx));
+        // date - טקסט להצגה בעוזר ("י' בשבט תשפ"ז (28.1.2027)")
+        m.put("date", nx < 0 ? "" : HebDate.of(HebDate.toCalendar(nx)) + " (" + DayInfo.greg(nx) + ")");
         m.put("hebrew", nx < 0 ? "" : HebDate.of(HebDate.toCalendar(nx)).toString());
         m.put("json", Json.write(e.toMap()));
         return m;
+    }
+
+    private static final String[][] MONTH_NAMES = {
+            {"תשרי"}, {"חשון", "חשוון", "מרחשון", "מרחשוון", "מר חשון"}, {"כסלו", "כסליו"}, {"טבת"}, {"שבט"},
+            {"אדר"}, {"ניסן"}, {"אייר", "איר"}, {"סיון", "סיוון"}, {"תמוז"}, {"אב", "מנחם אב"}, {"אלול"}};
+
+    /** heb_month: מספר (1-14), או שם החודש כפי שנאמר ("שבט", "אדר א'", "אדר ב'"). 0 = לא מוכר. */
+    static int hebMonth(Object o) {
+        if (o instanceof Number) return ((Number) o).intValue();
+        if (o == null) return 0;
+        String s = String.valueOf(o).trim().replace("\u05F3", "'").replace("\"", "").replaceFirst("^ב", "");
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException ignored) {
+        }
+        String n = s.replace("'", "").replaceAll("\\s+", " ").trim();
+        if (n.equals("אדר א") || n.equals("אדר ראשון")) return 13;
+        if (n.equals("אדר ב") || n.equals("אדר שני")) return 14;
+        for (int i = 0; i < MONTH_NAMES.length; i++) for (String name : MONTH_NAMES[i]) if (n.equals(name)) return i + 1;
+        return 0;
     }
 
     static Map<String, Object> delete(String arg, Map<String, Object> x, Repo repo) {

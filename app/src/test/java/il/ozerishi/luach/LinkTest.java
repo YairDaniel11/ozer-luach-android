@@ -100,4 +100,45 @@ public class LinkTest {
         assertTrue((String) d.get("holiday"), ((String) d.get("holiday")).contains("חנוכה"));
         assertEquals(false, call("day", "bad", new Mem()).get("ok"));
     }
+
+    /** בדיוק מה שהעוזר שולח (LuachLink.addHebrewYearly, ecosystem 2.4). */
+    @Test public void ozerContract() {
+        Mem r = new Mem();
+        Map<String, Object> a = call("add", null, r, "repeat", "heb_year", "title", "יום זיכרון לאבא", "type", "yahrzeit",
+                "heb_day", 10, "heb_month", "שבט", "source", "ozer");
+        assertEquals(a.toString(), true, a.get("ok"));
+        Event e = r.l.get(0);
+        assertEquals(Event.HEB_YEARLY, e.type);
+        assertEquals(Event.YAHRZEIT, e.kind);
+        assertEquals(5, e.hm);
+        assertEquals(10, e.hd);
+        assertEquals("ozer", e.source);
+        assertTrue((String) a.get("date"), ((String) a.get("date")).contains("שבט"));
+        Map<String, Object> b = call("add", null, r, "repeat", "heb_year", "title", "יום הולדת ליוסי", "type", "birthday",
+                "heb_day", 14, "heb_month", "אדר ב'", "source", "ozer");
+        assertEquals(true, b.get("ok"));
+        assertEquals(14, r.l.get(1).hm);
+        assertEquals(Event.BIRTHDAY, r.l.get(1).kind);
+        assertEquals(true, call("add", null, r, "repeat", "heb_year", "title", "x", "type", "other", "heb_day", 1, "heb_month", "ניסן").get("ok"));
+        assertEquals(Event.GENERAL, r.l.get(2).kind);
+        // רשימה ויום - עם heb
+        Map<String, Object> u = call("upcoming", null, r, "n", 5, "type", "yahrzeit");
+        assertEquals(1, u.get("count"));
+        assertTrue(((String) u.get("json")).contains("\"heb\":"));
+        assertTrue(call("day", null, r, "date", "2026-12-09").containsKey("heb"));
+        // מחיקה לפי id שמגיע כ-long
+        assertEquals(true, call("delete", null, r, "id", 1L).get("ok"));
+    }
+
+    @Test public void monthNames() {
+        assertEquals(1, LinkCore.hebMonth("תשרי"));
+        assertEquals(2, LinkCore.hebMonth("מרחשוון"));
+        assertEquals(6, LinkCore.hebMonth("אדר"));
+        assertEquals(13, LinkCore.hebMonth("אדר א'"));
+        assertEquals(14, LinkCore.hebMonth("אדר ב"));
+        assertEquals(7, LinkCore.hebMonth("ניסן"));
+        assertEquals(11, LinkCore.hebMonth("אב"));
+        assertEquals(5, LinkCore.hebMonth(5));
+        assertEquals(0, LinkCore.hebMonth("שטויות"));
+    }
 }
