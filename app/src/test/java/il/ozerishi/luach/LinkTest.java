@@ -20,7 +20,7 @@ public class LinkTest {
 
         @Override public long put(Event e) {
             if (e.id <= 0) e.id = next++;
-            if (e.uid == null) e.uid = "u" + e.id;
+            if (e.uid == null || e.uid.length() == 0) e.uid = "u" + e.id;
             if (!l.contains(e)) l.add(e);
             return e.id;
         }
