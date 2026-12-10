@@ -211,8 +211,73 @@ public class SettingsActivity extends Base {
         buildRoot();
     }
 
-    /** root (שלב 5). */
-    void buildRoot() { }
+    /** root (רשות): גיבוי והשבתה של HebQin. מוצג רק כש-HebQin מותקן. */
+    void buildRoot() {
+        if (!HebQin.installed(this)) return;
+        list.addView(ui.section("HebQin המקורי (root)"));
+        if (!Root.suPresent()) {
+            item(list, "השבתת HebQin", "דורש root - לא נמצא במכשיר", new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    ui.message("השבתת HebQin", "כדי להשבית את הלוח המקורי צריך root, ובמכשיר הזה לא נמצא.\n\n"
+                            + "בלי root אפשר:\n• לייבא ממנו את האירועים (למעלה, \"ייבוא מ-HebQin\");\n"
+                            + "• לכבות בו את התזכורות, כדי שלא יגיעו פעמיים;\n"
+                            + "• להסיר את הקיצור שלו ממסך הבית.\n\nהלוח הזה עובד בכל מקרה, גם כש-HebQin מותקן.");
+                }
+            });
+            return;
+        }
+        final boolean enabled = Root.hebqinEnabled(this);
+        if (enabled) {
+            item(list, "גיבוי והשבתה של HebQin", "קודם מגבה ל-Ozer/originals, ורק אם הגיבוי הצליח - משבית", new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (needStorage()) return;
+                    ui.confirm("השבתת HebQin", "קודם כדאי לייבא ממנו את האירועים (\"ייבוא מ-HebQin\").\n\n"
+                                    + "עכשיו יגובו הנתונים שלו ל-Ozer/originals, ואחר כך הוא יושבת (pm disable-user). "
+                                    + "אפשר להחזיר אותו מכאן בכל רגע. להמשיך?",
+                            "השבתה", "ביטול", new Runnable() {
+                                @Override public void run() {
+                                    background("השבתת HebQin", new java.util.concurrent.Callable<String>() {
+                                        @Override public String call() { return Root.backupAndDisable(getApplicationContext()); }
+                                    });
+                                }
+                            }, null);
+                }
+            });
+        } else {
+            item(list, "החזרת HebQin לפעולה", "HebQin מושבת כרגע (pm enable)", new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    background("החזרת HebQin", new java.util.concurrent.Callable<String>() {
+                        @Override public String call() { return Root.enable(getApplicationContext()); }
+                    });
+                }
+            });
+        }
+    }
+
+    /** פעולה חוסמת ברקע עם חלון המתנה, ואחריה הודעה ובנייה מחדש. */
+    private void background(final String title, final java.util.concurrent.Callable<String> job) {
+        final Ui.Progress p = ui.progress(title, "רגע...", null);
+        final android.os.Handler h = new android.os.Handler();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String m;
+                try {
+                    m = job.call();
+                } catch (Throwable t) {
+                    m = "שגיאה: " + t.getMessage();
+                }
+                final String msg = m;
+                h.post(new Runnable() {
+                    @Override public void run() {
+                        try { p.dialog.dismiss(); } catch (Throwable ignored) { }
+                        if (isFinishing()) return;
+                        rebuild();
+                        ui.message(title, msg);
+                    }
+                });
+            }
+        }, "root").start();
+    }
 
     private boolean pendingExport;
 

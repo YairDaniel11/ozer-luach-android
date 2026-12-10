@@ -22,6 +22,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `DayActivity` - יום: `DayInfo` (חגים, חול המועד, ערבי חג, צומות, ראש חודש, עומר, פרשה), זמני היום לפי עיר, הדלקת נרות/צאת, דף יומי, רמב"ם. מקשים: שמאל/4 הבא, ימין/6 הקודם, ✱ היום, # עיר.
 - `DayInfo` - פונקציות טהורות מעל `Holidays`/`Parasha` (נבדקו מול hebcal בעוזר); `DayInfoTest`.
 - `SettingsActivity` - שורות בחירה (`ui.choose`/`ui.pick`), נבנה מחדש אחרי כל שינוי.
+- אירועים: `Event` (מודל; קודי `type` = מספרי `_recurrence` של HebQin; `hm` 1-12 קבוע, 6 = אדר סתם, 13/14 = אדר א'/ב'), `Rules` (מופעים, טהור; כללי אדר/יום ל' מ-`Prefs.rules`), `Store` (SQLite + מטמון; `Store.changed` = תזכורות + וידג'ט + גיבוי אוטומטי), `EventActivity` (עורך), `ListActivity`.
+- `Alarms` - התראה אחת ב-AlarmManager לתזכורת הבאה; `lastFired` משלים מה שהוחמץ (עד 12 שעות). `Receiver` גם לאתחול/שינוי שעה/עדכון.
+- `Backup` (+`Json` משלנו) - `Ozer/luach-backup.json`, שחזור במיזוג לפי `uid`.
+- `HebQin` - ייבוא מה-Provider שלו בלי root (`uid = hebqin-<_id>`); `Ics` - ייצוא RFC 5545 (חזרה עברית נפרסת); `SysCal` - לוח מקומי נפרד ביומן המערכת; `Widget`.
+- `LinkCore` (טהור, `LinkTest`) + `LinkProvider` - ממשק החיבור, `docs/link.md`. שינוי שובר = `api` עולה, ולעדכן את README ואת העוזר.
+- `Root` - רשות: su -> גיבוי `/data/data/com.sec.jewishcalendar` ל-`Ozer/originals/`, ורק אם הצליח `pm disable-user`; `pm enable` להחזרה.
 
 ## כללי ממשק (קבועים, מהמשתמש)
 - **בכל המסכים: כפתור שמירה/אישור משמאל, וכפתור ביטול מימין.** (כפתור מחיקה בעורך תופס את מקום הביטול.)
