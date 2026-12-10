@@ -235,6 +235,8 @@ final class Alarms {
         }
     }
 
-    /** וו לשלבים הבאים (וידג'ט). */
-    static void onSystemEvent(Context c, String action) { }
+    /** אחרי הפעלה/שינוי שעה: גם הווידג'ט (התאריך אולי השתנה). */
+    static void onSystemEvent(Context c, String action) {
+        if (!ACTION_FIRE.equals(action)) Widget.updateAll(c);
+    }
 }

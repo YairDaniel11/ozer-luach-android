@@ -181,8 +181,65 @@ public class SettingsActivity extends Base {
         buildMore();
     }
 
-    /** ייבוא/ייצוא ו-root (שלבים 3 ו-5). */
-    void buildMore() { }
+    /** ייבוא וייצוא. */
+    void buildMore() {
+        final Activity a = this;
+        list.addView(ui.section("ייבוא וייצוא"));
+        item(list, "ייבוא מ-HebQin (הלוח העברי המקורי)", HebQin.installed(a) ? "תצוגה מקדימה לפני הייבוא; ייבוא חוזר לא מכפיל" : "HebQin לא מותקן",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { HebQin.importWithPreview(SettingsActivity.this); }
+                });
+        item(list, "ייצוא לקובץ ICS", new java.io.File(Files.dataDir(a), "luach.ics").getAbsolutePath(), new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (needStorage()) return;
+                try {
+                    java.io.File f = new java.io.File(Files.dataDir(a), "luach.ics");
+                    Files.writeUtf8(f, Ics.build(Store.get(a).all(), MainActivity.today(), Prefs.rules(a)), false);
+                    ui.message("ייצוא ICS", "נשמר:\n" + f.getAbsolutePath()
+                            + "\n\nאירועים לפי הלוח העברי נכתבים כמופעים נפרדים (שנתי - 10 שנים, חודשי - 3 שנים).");
+                } catch (Throwable t) {
+                    ui.message("ייצוא ICS", "השמירה נכשלה: " + t.getMessage());
+                }
+            }
+        });
+        item(list, "ייצוא ליומן המערכת", "לוח נפרד ביומן, שנתיים קדימה; מתעדכן רק כשמייצאים שוב", new View.OnClickListener() {
+            @Override public void onClick(View v) { calendar(true); }
+        });
+        item(list, "הסרת הייצוא מיומן המערכת", null, new View.OnClickListener() {
+            @Override public void onClick(View v) { calendar(false); }
+        });
+        buildRoot();
+    }
+
+    /** root (שלב 5). */
+    void buildRoot() { }
+
+    private boolean pendingExport;
+
+    /** ייצוא/הסרה ביומן המערכת - ברקע, אחרי הרשאה. */
+    private void calendar(final boolean export) {
+        if (android.os.Build.VERSION.SDK_INT >= 23
+                && (checkSelfPermission(android.Manifest.permission.WRITE_CALENDAR) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(android.Manifest.permission.READ_CALENDAR) != android.content.pm.PackageManager.PERMISSION_GRANTED)) {
+            pendingExport = export;
+            requestPermissions(new String[]{android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.WRITE_CALENDAR}, 3);
+            return;
+        }
+        final Ui.Progress p = ui.progress("יומן המערכת", export ? "מייצא..." : "מסיר...", null);
+        final android.os.Handler h = new android.os.Handler();
+        final android.content.Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String msg = export ? SysCal.export(app) : SysCal.remove(app);
+                h.post(new Runnable() {
+                    @Override public void run() {
+                        try { p.dialog.dismiss(); } catch (Throwable ignored) { }
+                        if (!isFinishing()) ui.message("יומן המערכת", msg);
+                    }
+                });
+            }
+        }, "syscal").start();
+    }
 
     /** אנדרואיד 6-9: כתיבה ל-/sdcard/Ozer דורשת הרשאה. true = ביקשנו (הפעולה תרוץ שוב בלחיצה הבאה). */
     boolean needStorage() {
@@ -193,6 +250,13 @@ public class SettingsActivity extends Base {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == 3) {
+            boolean ok = results.length == 2 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    && results[1] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if (ok) calendar(pendingExport);
+            else ui.message("יומן המערכת", "בלי הרשאה ליומן אי אפשר לייצא אליו.");
+            return;
+        }
         rebuild();
     }
 

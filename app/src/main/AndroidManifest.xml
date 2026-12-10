@@ -14,6 +14,15 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
+    <!-- ייצוא ליומן המערכת (לוח נפרד משלנו) -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+
+    <!-- אנדרואיד 11+: לראות את HebQin ולקרוא את ה-Provider שלו (ייבוא) -->
+    <queries>
+        <package android:name="com.sec.jewishcalendar" />
+    </queries>
+
     <!-- מכשירי מקשים בלי מסך מגע -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
@@ -64,6 +73,19 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
+        </receiver>
+
+        <!-- וידג'ט: תאריך עברי, פרשה/חג, האירוע הקרוב -->
+        <receiver
+            android:name=".Widget"
+            android:label="לוח - היום"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info" />
         </receiver>
 
         <!-- מגיש את קובץ העדכון למתקין (אנדרואיד 7+) -->

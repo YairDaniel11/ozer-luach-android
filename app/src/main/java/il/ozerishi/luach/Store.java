@@ -147,6 +147,7 @@ final class Store extends SQLiteOpenHelper {
     /** אחרי שינוי: תזכורות וגיבוי אוטומטי. */
     static void changed(Context c) {
         Alarms.schedule(c);
+        Widget.updateAll(c);
         if (Prefs.autoBackup(c)) Backup.save(c, false);
     }
 }
