@@ -31,6 +31,8 @@ public class MainActivity extends Base implements MonthView.Listener {
         selected = b != null ? b.getLong(EXTRA_RD, today()) : getIntent().getLongExtra(EXTRA_RD, today());
 
         // פס הניווט (כמו בלוח המקורי): שנה/חודש קודם מימין, הבא משמאל, הכותרת באמצע (לחיצה = תפריט)
+        // כל המסך בצבע הלוח (אפור במקור)
+        root.setBackgroundColor(ui.calGrid);
         LinearLayout bar = ui.navBar();
         bar.addView(arrow("»", new Runnable() { @Override public void run() { shiftYear(-1); } }));
         bar.addView(arrow("›", new Runnable() { @Override public void run() { shiftMonth(-1); } }));
@@ -42,6 +44,7 @@ public class MainActivity extends Base implements MonthView.Listener {
         subtitle = ui.text("", 11, Ui.mix(ui.calNavText, ui.calNav, 0.2f), false);
         subtitle.setSingleLine(true);
         subtitle.setGravity(android.view.Gravity.CENTER);
+        subtitle.setVisibility(View.GONE); // במקור - רק החודש והשנה
         texts.addView(title, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         texts.addView(subtitle, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         texts.setClickable(true);
@@ -65,12 +68,13 @@ public class MainActivity extends Base implements MonthView.Listener {
         ui.margins(mp, 3, 2, 3, 0);
         root.addView(month, mp);
 
-        // כרטיס היום הנבחר (במקום שורת התיאור של המקור)
+        // תיאור היום הנבחר במרכז, מתחת ללוח (כמו במקור)
         ScrollView sv = new ScrollView(this);
         sv.setFocusable(false);
-        info = ui.text("", 14, ui.onSurface, false);
-        info.setBackgroundDrawable(ui.shape(ui.surfaceContainer, 6));
-        info.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
+        info = ui.text("", 15, ui.calText, false);
+        info.setGravity(android.view.Gravity.CENTER);
+        if (ui.calShadow) info.setShadowLayer(ui.dp(1), 0, ui.dp(1), 0xFF333333);
+        info.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(6));
         sv.addView(info);
         LinearLayout.LayoutParams sp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
         ui.margins(sp, 6, 4, 6, 2);
@@ -80,6 +84,7 @@ public class MainActivity extends Base implements MonthView.Listener {
         hint.setPadding(ui.dp(8), ui.dp(1), ui.dp(8), ui.dp(3));
         hint.setGravity(android.view.Gravity.CENTER);
         hint.setSingleLine(true);
+        hint.setVisibility(View.GONE); // במקור אין שורת רמז; המקשים בתפריט
         root.addView(hint, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         month.show(selected, Prefs.gregMode(this));
@@ -174,22 +179,16 @@ public class MainActivity extends Base implements MonthView.Listener {
     static final String[] GREG_MONTHS = {"ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט",
             "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"};
 
-    /** פרטי היום הנבחר מתחת ללוח: שורה מודגשת, תוויות היום, ואירועים עם ▸ בצבע הסימון. */
+    /** תיאור היום הנבחר כמו במקור: חגים, התאריך העברי, ובשורה הבאה הלועזי; ואחריהם אירועי היום. */
     CharSequence summary(long rd) {
         DayInfo d = DayInfo.of(rd);
         android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
-        sb.append(d.title()).append(" · ").append(DayInfo.greg(rd));
+        for (String l : d.labels) sb.append(l).append(", ");
+        if (d.omer > 0) sb.append(Holidays.omerText(d.omer)).append(", ");
+        sb.append(d.heb.toString()).append(",\n");
+        Calendar c = HebDate.toCalendar(rd);
+        sb.append(String.format(java.util.Locale.ROOT, "%d/%d/%d", c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR)));
         if (rd == today()) sb.append(" (היום)");
-        sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, sb.length(), 0);
-        StringBuilder labels = new StringBuilder();
-        for (String l : d.labels) labels.append(labels.length() > 0 ? ", " : "").append(l);
-        if (d.omer > 0) labels.append(labels.length() > 0 ? ", " : "").append(Holidays.omerText(d.omer));
-        if (!d.shabbat) {
-            String p = DayInfo.weekParasha(rd);
-            if (p != null && Parasha.isPortion(p) && labels.indexOf("פרשת") < 0)
-                labels.append(labels.length() > 0 ? " · " : "").append("פרשת ").append(p);
-        }
-        if (labels.length() > 0) sb.append(" - ").append(labels);
         Rules.Settings s = Prefs.rules(this);
         for (Event e : events) {
             if (Rules.occurrences(e, rd, rd, s).isEmpty()) continue;

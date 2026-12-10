@@ -126,20 +126,26 @@ final class MonthView extends View {
     private final android.graphics.Path tri = new android.graphics.Path();
     private static final Typeface DATE_FONT = Ui.dateFont();
 
+    private final RectF o = new RectF();
+
+    /** כמו בלוח המקורי: משבצות מרובעות עם קווים, תאריך גדול במרכז, משולש בפינה ליום עם אירוע. */
     @Override protected void onDraw(Canvas canvas) {
         float cw = cellW(), ch = cellH();
         int hh = headerH();
-        float gap = ui.dp(1), rad = ui.dp(5);
-        // כותרות הימים: שבת באדום, שישי בכחול
+        float line = Math.max(1, ui.dp(1));
+        canvas.drawColor(ui.calLine);
         paint.setShadowLayer(0, 0, 0, 0);
         paint.setStyle(Paint.Style.FILL);
         paint.setTextAlign(Paint.Align.CENTER);
-        paint.setTypeface(Typeface.DEFAULT_BOLD);
-        paint.setTextSize(hh * 0.68f);
+        // שורת אותיות הימים על רקע הלוח: שבת באדום, שישי בכחול
         for (int c = 0; c < 7; c++) {
-            float x = getWidth() - (c + 0.5f) * cw;
-            paint.setColor(c == 6 ? ui.daySat : c == 5 ? ui.dayFri : ui.onSurfaceVariant);
-            canvas.drawText(DayInfo.DAY_LETTERS[c], x, hh * 0.78f, paint);
+            float right = getWidth() - c * cw, left = right - cw;
+            paint.setColor(ui.calGrid);
+            canvas.drawRect(left + line / 2, 0, right - line / 2, hh - line / 2, paint);
+            paint.setTypeface(Typeface.DEFAULT_BOLD);
+            paint.setTextSize(hh * 0.68f);
+            paint.setColor(c == 6 ? ui.daySat : c == 5 ? ui.dayFri : ui.calText);
+            canvas.drawText(DayInfo.DAY_LETTERS[c], (left + right) / 2, hh * 0.78f, paint);
         }
         boolean focused = isFocused();
         for (int i = 0; i < infos.length; i++) {
@@ -149,58 +155,45 @@ final class MonthView extends View {
             float top = hh + row * ch, bottom = top + ch;
             boolean in = d.rd >= monthStart && d.rd <= monthEnd;
             boolean sel = d.rd == selected;
-            r.set(left + gap, top + gap, right - gap, bottom - gap);
-            // משבצת
+            r.set(left + line / 2, top + line / 2, right - line / 2, bottom - line / 2);
             paint.setShadowLayer(0, 0, 0, 0);
             paint.setStyle(Paint.Style.FILL);
             int fill = sel ? (focused ? ui.calSel : Ui.mix(ui.calCell, ui.calSel, 0.6f)) : ui.calCell;
-            paint.setColor(in || sel ? fill : Ui.mix(fill, ui.surface, 0.5f));
-            canvas.drawRoundRect(r, rad, rad, paint);
-            // סימון אירוע: משולש בפינה השמאלית התחתונה (כמו במקור)
+            paint.setColor(in || sel ? fill : Ui.mix(fill, ui.calGrid, 0.35f));
+            canvas.drawRect(r, paint);
+            // סימון אירוע: משולש בפינה השמאלית התחתונה
             int ev = marks == null ? 0 : marks.events(d.rd);
             if (ev > 0) {
                 float t = Math.min(cw, ch) * 0.30f;
                 tri.reset();
                 tri.moveTo(r.left, r.bottom - t);
-                tri.lineTo(r.left, r.bottom - rad * 0.4f);
-                tri.quadTo(r.left, r.bottom, r.left + rad * 0.4f, r.bottom);
+                tri.lineTo(r.left, r.bottom);
                 tri.lineTo(r.left + t, r.bottom);
                 tri.close();
-                paint.setColor(in ? ui.eventMark : Ui.mix(ui.eventMark, ui.surface, 0.5f));
+                paint.setColor(ui.eventMark);
                 canvas.drawPath(tri, paint);
             }
-            // היום: מסגרת
-            if (d.rd == today) {
+            // הנבחר: מסגרת בהירה; היום: מסגרת בצבע "היום"
+            if (sel || d.rd == today) {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(ui.dp(2));
-                paint.setColor(ui.calToday);
-                RectF o = new RectF(r.left + ui.dp(1), r.top + ui.dp(1), r.right - ui.dp(1), r.bottom - ui.dp(1));
-                canvas.drawRoundRect(o, rad, rad, paint);
+                paint.setColor(d.rd == today ? ui.calToday : Ui.mix(ui.calSel, 0xFFFFFFFF, 0.45f));
+                o.set(r.left + ui.dp(1), r.top + ui.dp(1), r.right - ui.dp(1), r.bottom - ui.dp(1));
+                canvas.drawRect(o, paint);
                 paint.setStyle(Paint.Style.FILL);
             }
-            // התאריך הגדול (עברי, או לועזי במצב לועזי) - גופן מעט דק מהדגשה מלאה
+            // התאריך (עברי, או לועזי במצב לועזי) - גופן מעט דק מהדגשה מלאה, עם צל כמו במקור
             int color = sel ? ui.calSelText : dayColor(d, col);
-            if (!in && !sel) color = Ui.mix(color, ui.surface, 0.45f);
-            Calendar c = HebDate.toCalendar(d.rd);
-            int gday = c.get(Calendar.DAY_OF_MONTH);
-            String big = greg ? String.valueOf(gday) : HebDate.gematria(d.heb.day);
-            String small = greg ? HebDate.gematria(d.heb.day) : String.valueOf(gday);
-            if (ui.calShadow && !sel) paint.setShadowLayer(ui.dp(1), 0, ui.dp(1), 0xFF333333);
+            if (!in && !sel) color = Ui.mix(color, ui.calGrid, 0.35f);
+            String big = greg ? String.valueOf(HebDate.toCalendar(d.rd).get(Calendar.DAY_OF_MONTH)) : HebDate.gematria(d.heb.day);
+            if (ui.calShadow) paint.setShadowLayer(ui.dp(1), 0, ui.dp(1), 0xFF333333);
             paint.setColor(color);
             paint.setTypeface(DATE_FONT);
-            paint.setFakeBoldText(false);
             paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTextSize(Math.min(ch * 0.46f, cw * 0.42f));
-            canvas.drawText(big, (left + right) / 2, top + ch * 0.68f, paint);
-            // התאריך הקטן בפינה
-            paint.setShadowLayer(0, 0, 0, 0);
-            paint.setTypeface(Typeface.DEFAULT);
-            paint.setTextSize(ch * 0.22f);
-            paint.setTextAlign(Paint.Align.LEFT);
-            int sc = sel ? ui.calSelText : (ui.calShadow ? 0xFFEFEFEF : ui.onSurfaceVariant);
-            paint.setColor(in || sel ? sc : Ui.mix(sc, ui.surface, 0.5f));
-            canvas.drawText(small, r.left + ui.dp(3), r.top + ch * 0.24f, paint);
+            paint.setTextSize(Math.min(ch * 0.50f, cw * 0.44f));
+            canvas.drawText(big, (left + right) / 2, top + ch * 0.66f, paint);
         }
+        paint.setShadowLayer(0, 0, 0, 0);
     }
 
     private void move(long delta) {

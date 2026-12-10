@@ -45,7 +45,7 @@ final class Ui {
     final int error, errorContainer, onErrorContainer, ring;
     final float scale;
     /** צבעי הלוח (חודש/יום/אירועים): משבצת, ניווט, נבחר, היום, סוגי ימים, סימון אירוע, הדגשה. */
-    final int calCell, calText, calNav, calNavText, calSel, calSelText, calToday;
+    final int calGrid, calLine, calCell, calText, calNav, calNavText, calSel, calSelText, calToday;
     final int daySat, dayFri, dayHoliday, dayRoshChodesh, eventMark, accent, onAccent;
     /** צל לטקסט במשבצות (כמו במקור). */
     final boolean calShadow;
@@ -104,6 +104,8 @@ final class Ui {
         outline = mix(onSurface, surface, 0.55f);
         eventMark = 0xFFE8A400;
         if (p == ORIGINAL) {
+            calGrid = 0xFF8F8F8F;
+            calLine = 0xFFC9C9C9;
             calCell = 0xFFA7A7A7;
             calText = white;
             calNav = 0xFF8F8F8F;
@@ -119,6 +121,8 @@ final class Ui {
             onAccent = white;
             calShadow = true;
         } else {
+            calGrid = surfaceHigh;
+            calLine = mix(surfaceHigh, onSurface, 0.12f);
             calCell = surfaceContainer;
             calText = onSurface;
             calNav = primary;
@@ -149,21 +153,23 @@ final class Ui {
         return bar;
     }
 
-    /** כרטיס אירוע: רקע מעוגל ופס בצבע הסימון בצד ימין. hl = מודגש (כתום במקור). */
+    /** שורת אירוע בסגנון המקור: מלבן ברוחב מלא; המודגש בצבע ההדגשה (כתום במקור), השאר עם קו מפריד. */
     LinearLayout eventCard(boolean hl) {
         LinearLayout l = column();
-        GradientDrawable bg = shape(hl ? accent : surfaceContainer, 7);
+        GradientDrawable normal = new GradientDrawable();
+        normal.setColor(hl ? accent : surface);
         android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new Drawable[]{
-                shape(eventMark, 7), bg});
-        ld.setLayerInset(1, 0, 0, dp(4), 0);
+                new ColorDrawable(outline), normal});
+        ld.setLayerInset(1, 0, 0, 0, hl ? 0 : 1);
         StateListDrawable s = new StateListDrawable();
-        GradientDrawable focused = shape(hl ? accent : surfaceContainer, 7);
+        GradientDrawable focused = new GradientDrawable();
+        focused.setColor(hl ? accent : surfaceContainer);
         focused.setStroke(dp(3), ring);
         s.addState(new int[]{android.R.attr.state_focused}, focused);
         s.addState(new int[]{android.R.attr.state_pressed}, focused);
         s.addState(new int[]{}, ld);
         l.setBackgroundDrawable(s);
-        l.setPadding(dp(12), dp(8), dp(10), dp(8));
+        l.setPadding(dp(10), dp(8), dp(10), dp(8));
         return l;
     }
 
@@ -288,11 +294,11 @@ final class Ui {
     }
 
     TextView filled(CharSequence label) {
-        return button(label, primary, onPrimary, 15, 22);
+        return button(label, primary, onPrimary, 15, 3);
     }
 
     TextView tonal(CharSequence label) {
-        return button(label, primaryContainer, onPrimaryContainer, 15, 22);
+        return button(label, primaryContainer, onPrimaryContainer, 15, 3);
     }
 
     /** צ'יפ: רקע עדין עם מסגרת דקה. */
@@ -436,7 +442,7 @@ final class Ui {
             t.setClickable(true);
             t.setMinHeight(dp(56));
             t.setPadding(dp(4), dp(6), dp(4), dp(6));
-            t.setBackgroundDrawable(isBack ? states(primaryContainer, onPrimaryContainer, 8) : states(surfaceContainer, onSurface, 8));
+            t.setBackgroundDrawable(isBack ? states(primaryContainer, onPrimaryContainer, 2) : states(surfaceContainer, onSurface, 2));
             t.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     if (isBack) {
@@ -448,9 +454,14 @@ final class Ui {
                 }
             });
             LinearLayout.LayoutParams l = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-            l.setMargins(dp(3), dp(3), dp(3), dp(3));
+            l.setMargins(dp(1), dp(1), dp(1), dp(1));
             line.addView(t, l);
             if (first == null) first = t;
+        }
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(ctx.getResources().getDisplayMetrics().widthPixels, ViewGroup.LayoutParams.WRAP_CONTENT);
         }
         d.show();
         if (first != null) first.requestFocus();
