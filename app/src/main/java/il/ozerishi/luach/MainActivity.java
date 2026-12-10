@@ -89,9 +89,7 @@ public class MainActivity extends Base implements MonthView.Listener {
         final java.io.File f = Backup.file(this);
         int n = Backup.countIn(f);
         if (n <= 0) return;
-        ui.confirm("נמצא גיבוי", "נמצא גיבוי של הלוח עם " + n + " אירועים:
-" + f.getAbsolutePath() + "
-לשחזר אותו?",
+        ui.confirm("נמצא גיבוי", "נמצא גיבוי של הלוח עם " + n + " אירועים:\n" + f.getAbsolutePath() + "\nלשחזר אותו?",
                 "שחזור", "לא עכשיו", new Runnable() {
                     @Override public void run() {
                         String msg = Backup.restore(MainActivity.this, f, true);
@@ -182,8 +180,7 @@ public class MainActivity extends Base implements MonthView.Listener {
         }
         Rules.Settings s = Prefs.rules(this);
         for (Event e : events) {
-            if (!Rules.occurrences(e, rd, rd, s).isEmpty()) sb.append("
-★ ").append(Rules.label(e, rd));
+            if (!Rules.occurrences(e, rd, rd, s).isEmpty()) sb.append("\n★ ").append(Rules.label(e, rd));
         }
         return sb.toString();
     }
