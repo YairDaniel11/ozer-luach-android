@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## בנייה
 - רק ב-GitHub Actions (`.github/workflows/build.yml`). לא לבנות מקומית ולא להוריד SDK/JDK/Gradle. job `test` (`gradle testDebugUnitTest`, JUnit 4 ב-`app/src/test`), ו-`app` תלוי בו.
-- כל push ל-main מפרסם Release `v1.N` (N = מספר תגיות `v1.*` שכבר קיימות), `versionName` זהה, `versionCode` = מספר הריצה. ה-APK נקרא `ozer-luach.apk` (`rootProject.name`) - לא לשנות: העדכון מתוך האפליקציה מחפש את ה-Release האחרון. לעקוב: `gh run list -L 1`, `gh run view <id> --log-failed` (NetFree מנתק לפעמים - לנסות שוב).
+- push ל-main = בנייה ובדיקות בלבד; ה-APK מועלה כ-artifact (`ozer-luach`). **פרסום Release רק בהרצה ידנית (`workflow_dispatch`), ורק אחרי אישור מפורש של המשתמש** - לא להפעיל לבד. ה-Release נקרא `v1.N` (N = מספר תגיות `v1.*` שכבר קיימות), `versionName` זהה, `versionCode` = מספר הריצה. ה-APK נקרא `ozer-luach.apk` (`rootProject.name`) - לא לשנות: העדכון מתוך האפליקציה מחפש את ה-Release האחרון. לעקוב: `gh run list -L 1`, `gh run view <id> --log-failed` (NetFree מנתק לפעמים - לנסות שוב).
 - AGP 8.9.1, Gradle 8.11.1 (בשני מקומות ב-workflow), בלי wrapper. חתימה: `app/debug.keystore` - **אותו קובץ כמו בעוזר** (סיסמה `android`). בלעדיו העדכון מעל גרסה קודמת וההרשאה `il.ozerishi.permission.LINK` (signature) לא עובדים. המפתח ציבורי - סיכון ידוע ומקובל (ecosystem 1.4), ולכן ה-Link חושף רק מה שהפקודות צריכות.
 - `testOptions.unitTests.returnDefaultValues = true`: מחלקות אנדרואיד (כולל org.json) הן סטאבים בבדיקות - לבדוק רק פונקציות טהורות (לכן יש `Json` משלנו).
 - אייקון: וקטור ב-`res/drawable` (נהפך ל-PNG בבנייה מתחת ל-API 21) + adaptive ב-`drawable-anydpi-v26`.
@@ -22,6 +22,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `DayActivity` - יום: `DayInfo` (חגים, חול המועד, ערבי חג, צומות, ראש חודש, עומר, פרשה), זמני היום לפי עיר, הדלקת נרות/צאת, דף יומי, רמב"ם. מקשים: שמאל/4 הבא, ימין/6 הקודם, ✱ היום, # עיר.
 - `DayInfo` - פונקציות טהורות מעל `Holidays`/`Parasha` (נבדקו מול hebcal בעוזר); `DayInfoTest`.
 - `SettingsActivity` - שורות בחירה (`ui.choose`/`ui.pick`), נבנה מחדש אחרי כל שינוי.
+
+## כללי ממשק (קבועים, מהמשתמש)
+- **בכל המסכים: כפתור שמירה/אישור משמאל, וכפתור ביטול מימין.** (כפתור מחיקה בעורך תופס את מקום הביטול.)
+- **בכל מסכי האישור: שני הכפתורים מתחלקים חצי-חצי על כל רוחב החלון.** הכול דרך `Ui.pair(ok, cancel)` (השורה RTL, לכן הביטול נוסף ראשון). כאן `Ui` שונה מהעוזר בנקודה הזו.
 
 ## מלכודות
 - `nextFocusLeft/Right` פיזיים ולא מתהפכים ב-RTL. ב-`MonthView` החצים מטופלים ידנית.

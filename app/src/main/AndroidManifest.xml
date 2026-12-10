@@ -6,6 +6,14 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- תזכורות לאירועים -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- גיבוי ל-/sdcard/Ozer (באנדרואיד 10+ - בתיקייה הפרטית, בלי הרשאה) -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
     <!-- מכשירי מקשים בלי מסך מגע -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
@@ -35,6 +43,28 @@
             android:label="הגדרות"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard" />
+
+        <activity
+            android:name=".EventActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard" />
+        <activity
+            android:name=".ListActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard" />
+
+        <!-- תזכורות: ההתראה המתוזמנת, ותזמון מחדש אחרי הפעלה/שינוי שעה/עדכון -->
+        <receiver
+            android:name=".Alarms$Receiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- מגיש את קובץ העדכון למתקין (אנדרואיד 7+) -->
         <provider

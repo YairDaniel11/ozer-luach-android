@@ -137,23 +137,19 @@ public class EventActivity extends Base {
         nx.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(8));
         form.addView(nx);
 
-        LinearLayout buttons = ui.row();
-        buttons.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8));
+        // שמירה משמאל, ביטול/מחיקה מימין, חצי-חצי (ui.pair)
         TextView save = ui.filled("שמירה");
         save.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { save(); }
         });
-        buttons.addView(save);
-        if (!isNew) {
-            TextView del = ui.tonal("מחיקה");
-            del.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { delete(); }
-            });
-            LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            ui.margins(p, 8, 0, 0, 0);
-            buttons.addView(del, p);
-        }
-        form.addView(buttons);
+        TextView other = ui.tonal(isNew ? "ביטול" : "מחיקה");
+        other.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (isNew) finish();
+                else delete();
+            }
+        });
+        form.addView(ui.pair(save, other));
     }
 
     private void rebuild() {

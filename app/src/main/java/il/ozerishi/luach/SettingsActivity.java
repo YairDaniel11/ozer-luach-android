@@ -111,11 +111,99 @@ public class SettingsActivity extends Base {
         });
     }
 
-    /** הגדרות אירועים ותזכורות (שלב 2). */
-    void buildEvents() { }
+    /** הגדרות אירועים ותזכורות. ההכרעות ההלכתיות - של המשתמש; ברירת המחדל ניטרלית (שני המועדים). */
+    void buildEvents() {
+        final Activity a = this;
+        list.addView(ui.section("אירועים חוזרים לפי הלוח העברי"));
+        item(list, "על ההגדרות האלה", "ההכרעה ההלכתית שלך - ברירת המחדל מזכירה בשני המועדים", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                ui.message("אדר ויום ל'", "יש שאלות שבהן המנהגים שונים, והלוח לא מכריע בהן:
 
-    /** גיבוי, ייבוא וייצוא (שלבים 2-5). */
-    void buildData() { }
+"
+                        + "• אירוע שנקבע ב\"אדר\" של שנה פשוטה, כשהשנה מעוברת - באדר א', באדר ב', או בשניהם. "
+                        + "אפשר לקבוע בנפרד לימי זיכרון ולשאר האירועים. אירוע שנקבע מראש באדר א' או באדר ב' נשאר בחודש שלו (ובשנה פשוטה - באדר).
+
+"
+                        + "• אירוע ביום ל' בחודש שיש בו בשנה מסוימת רק 29 ימים (חשוון, כסלו, אדר א') - בכ\"ט, בא' של החודש הבא, או בשניהם.
+
+"
+                        + "• לידה או פטירה אחרי השקיעה - נשאלים על כך בכל אירוע כשמזינים תאריך לועזי.
+
+"
+                        + "ברירת המחדל היא \"בשניהם\", כדי שלא תפספס. מומלץ לשאול רב.", true);
+            }
+        });
+        choice("ימי זיכרון שנקבעו באדר", Prefs.ADAR_NAMES, Prefs.adarYahrzeit(a), new Setter() {
+            @Override public void set(int v) { Prefs.setAdarYahrzeit(a, v); Alarms.schedule(a); }
+        });
+        choice("ימי הולדת ושאר אירועים שנקבעו באדר", Prefs.ADAR_NAMES, Prefs.adarOther(a), new Setter() {
+            @Override public void set(int v) { Prefs.setAdarOther(a, v); Alarms.schedule(a); }
+        });
+        choice("יום ל' בחודש של 29 ימים", Prefs.DAY30_NAMES, Prefs.day30(a), new Setter() {
+            @Override public void set(int v) { Prefs.setDay30(a, v); Alarms.schedule(a); }
+        });
+        list.addView(ui.section("תזכורות"));
+        choice("תזכורת בבוקר / שבוע לפני - בשעה", Prefs.MORNING_NAMES, Prefs.morning(a), new Setter() {
+            @Override public void set(int v) { Prefs.setMorning(a, v); Alarms.schedule(a); }
+        });
+        choice("תזכורת בערב שלפני", Prefs.EVENING_NAMES, Prefs.evening(a), new Setter() {
+            @Override public void set(int v) { Prefs.setEvening(a, v); Alarms.schedule(a); }
+        });
+        item(list, "רשימת האירועים", Store.get(a).count() + " אירועים", new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new android.content.Intent(a, ListActivity.class)); }
+        });
+    }
+
+    /** גיבוי ושחזור, ייבוא וייצוא. */
+    void buildData() {
+        final Activity a = this;
+        list.addView(ui.section("גיבוי"));
+        choice("גיבוי אוטומטי אחרי כל שינוי", new String[]{"פעיל", "כבוי"}, Prefs.autoBackup(a) ? 0 : 1, new Setter() {
+            @Override public void set(int v) { Prefs.setAutoBackup(a, v == 0); }
+        });
+        item(list, "גיבוי עכשיו", Backup.file(a).getAbsolutePath(), new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (needStorage()) return;
+                ui.message("גיבוי", Backup.save(a, true));
+            }
+        });
+        item(list, "שחזור מגיבוי", "מיזוג: אירועים קיימים לא נמחקים", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (needStorage()) return;
+                final java.io.File f = Backup.file(a);
+                final java.io.File prev = new java.io.File(f.getParentFile(), Backup.PREV);
+                int n = Backup.countIn(f), p = Backup.countIn(prev);
+                if (n < 0 && p < 0) {
+                    ui.message("שחזור", "לא נמצא גיבוי ב:
+" + f.getAbsolutePath());
+                    return;
+                }
+                String[] items = {"הגיבוי האחרון (" + Math.max(n, 0) + " אירועים)", "הגיבוי הקודם (" + Math.max(p, 0) + " אירועים)"};
+                ui.choose("שחזור", items, 0, new Ui.OnChoose() {
+                    @Override public void onChoose(int i) {
+                        ui.message("שחזור", Backup.restore(a, i == 0 ? f : prev, false));
+                        rebuild();
+                    }
+                });
+            }
+        });
+        buildMore();
+    }
+
+    /** ייבוא/ייצוא ו-root (שלבים 3 ו-5). */
+    void buildMore() { }
+
+    /** אנדרואיד 6-9: כתיבה ל-/sdcard/Ozer דורשת הרשאה. true = ביקשנו (הפעולה תרוץ שוב בלחיצה הבאה). */
+    boolean needStorage() {
+        if (android.os.Build.VERSION.SDK_INT < 23 || android.os.Build.VERSION.SDK_INT > 28) return false;
+        if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
+        requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, 2);
+        return true;
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        rebuild();
+    }
 
     private void themeChanged() {
         themeGen++;

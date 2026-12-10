@@ -422,17 +422,28 @@ final class Ui {
                 if (onNo != null) onNo.run();
             }
         });
-        LinearLayout buttons = row();
-        buttons.setGravity(Gravity.END);
-        buttons.setPadding(dp(16), dp(4), dp(16), dp(4));
-        LinearLayout.LayoutParams gap = lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        gap.setMargins(0, 0, dp(8), 0);
-        buttons.addView(ok, gap);
-        buttons.addView(later);
-        inner.addView(buttons);
+        inner.addView(pair(ok, later));
         d.show();
         ok.requestFocus();
         return d;
+    }
+
+    /**
+     * שורת שני כפתורים (כלל קבוע בכל המסכים): אישור/שמירה משמאל, ביטול מימין, כל אחד חצי מרוחב החלון.
+     * השורה RTL, ולכן הכפתור שנוסף ראשון מופיע מימין.
+     * (שינוי מהעוזר: שם האישור היה מימין והכפתורים ברוחב התוכן.)
+     */
+    LinearLayout pair(TextView ok, TextView cancel) {
+        LinearLayout buttons = row();
+        if (Build.VERSION.SDK_INT >= 17) buttons.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        buttons.setPadding(dp(16), dp(4), dp(16), dp(4));
+        LinearLayout.LayoutParams right = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        right.setMargins(dp(4), 0, 0, 0);
+        LinearLayout.LayoutParams left = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        left.setMargins(0, 0, dp(4), 0);
+        buttons.addView(cancel, right);
+        buttons.addView(ok, left);
+        return buttons;
     }
 
     static final class Progress {
@@ -498,25 +509,22 @@ final class Ui {
                 cb.onText(e.getText().toString().trim());
             }
         });
-        LinearLayout buttons = row();
-        buttons.setGravity(Gravity.END);
-        buttons.setPadding(dp(16), dp(4), dp(16), dp(4));
+        TextView other;
         if (altLabel != null) {
-            TextView other = tonal(altLabel);
+            other = tonal(altLabel);
             other.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     d.dismiss();
                     alt.run();
                 }
             });
-            LinearLayout.LayoutParams gap = lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            gap.setMargins(0, 0, dp(8), 0);
-            buttons.addView(ok, gap);
-            buttons.addView(other);
         } else {
-            buttons.addView(ok);
+            other = tonal("ביטול");
+            other.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { d.dismiss(); }
+            });
         }
-        inner.addView(buttons);
+        inner.addView(pair(ok, other));
         d.show();
         e.requestFocus();
         return d;
