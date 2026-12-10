@@ -14,6 +14,13 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
+    <!-- ממשק החיבור של משפחת "עוזר אישי": מוגדר גם כאן, כדי שיעבוד בלי שהעוזר מותקן -->
+    <permission
+        android:name="il.ozerishi.permission.LINK"
+        android:label="חיבור לאפליקציות עוזר אישי"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="il.ozerishi.permission.LINK" />
+
     <!-- ייצוא ליומן המערכת (לוח נפרד משלנו) -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
@@ -87,6 +94,13 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
         </receiver>
+
+        <!-- ממשק החיבור: call() בלבד, ההרשאה נבדקת ידנית בקוד (docs/link.md) -->
+        <provider
+            android:name=".LinkProvider"
+            android:authorities="il.ozerishi.luach.link"
+            android:exported="true"
+            android:permission="il.ozerishi.permission.LINK" />
 
         <!-- מגיש את קובץ העדכון למתקין (אנדרואיד 7+) -->
         <provider
