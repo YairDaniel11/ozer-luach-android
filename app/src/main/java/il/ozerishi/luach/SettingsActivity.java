@@ -84,12 +84,15 @@ public class SettingsActivity extends Base {
                 themeChanged();
             }
         });
-        choice("מצב תצוגה", Prefs.MODE_NAMES, Prefs.mode(a), new Setter() {
-            @Override public void set(int v) {
-                Prefs.setMode(a, v);
-                themeChanged();
-            }
-        });
+        // בערכה המקורית המצב תמיד כהה, כמו בלוח הישן
+        if (Prefs.palette(a) != Ui.ORIGINAL) {
+            choice("מצב תצוגה", Prefs.MODE_NAMES, Prefs.mode(a), new Setter() {
+                @Override public void set(int v) {
+                    Prefs.setMode(a, v);
+                    themeChanged();
+                }
+            });
+        }
         choice("גודל טקסט", Prefs.SIZE_NAMES, Prefs.textSize(a), new Setter() {
             @Override public void set(int v) {
                 Prefs.setTextSize(a, v);

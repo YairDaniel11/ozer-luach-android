@@ -40,7 +40,7 @@ final class Prefs {
         return v < 0 || v >= n ? 0 : v;
     }
 
-    static int palette(Context c) { return sp(c).getInt("palette", 2); }
+    static int palette(Context c) { return sp(c).getInt("palette", Ui.ORIGINAL); }
     static void setPalette(Context c, int v) { sp(c).edit().putInt("palette", v).apply(); }
 
     static int mode(Context c) { return sp(c).getInt("mode", MODE_SYSTEM); }

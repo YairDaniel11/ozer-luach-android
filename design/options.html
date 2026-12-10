@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>לוח - שלוש אפשרויות עיצוב</title>
+<style>
+  body { margin: 0; font-family: Arial, "Segoe UI", sans-serif; background: #eceff3; color: #222; }
+  header { position: sticky; top: 0; z-index: 5; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.15); padding: 12px 20px; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  .themes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .themes button { border: 2px solid transparent; border-radius: 18px; padding: 6px 12px; font-size: 14px; cursor: pointer; color: #fff; font-family: inherit; }
+  .themes button.on { border-color: #111; box-shadow: 0 0 0 2px #fff inset; }
+  .mode { margin-inline-start: 14px; display: flex; gap: 4px; }
+  .mode button { color: #222; background: #e4e4e4; }
+  .note { font-size: 13px; color: #555; margin-top: 6px; }
+  section { padding: 18px 20px 6px; }
+  section h2 { font-size: 19px; margin: 0 0 4px; }
+  section p { margin: 0 0 12px; font-size: 14px; color: #444; max-width: 900px; line-height: 1.5; }
+  .row { display: flex; flex-wrap: wrap; gap: 22px; }
+  .cap { text-align: center; font-size: 13px; color: #555; margin-top: 6px; }
+  /* מסך Qin 240x320, מוגדל פי 1.35 */
+  .phone { width: 240px; height: 320px; zoom: 1.35; overflow: hidden; position: relative; border-radius: 3px;
+           box-shadow: 0 0 0 6px #222, 0 4px 14px rgba(0,0,0,.35); font-size: 13px; line-height: 1.2; }
+  .status { height: 14px; font-size: 9px; display: flex; justify-content: space-between; align-items: center; padding: 0 4px; direction: ltr; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); direction: rtl; }
+  .c { position: relative; display: flex; align-items: center; justify-content: center; }
+  .tri { position: absolute; left: 0; bottom: 0; width: 0; height: 0; border-style: solid; border-width: 9px 0 0 9px; border-color: transparent; }
+  .g { position: absolute; top: 1px; left: 2px; font-size: 7px; opacity: .75; }
+  .abs { position: absolute; left: 0; right: 0; }
+  .btn { flex: 1; text-align: center; padding: 8px 0; font-weight: bold; }
+  .bar { display: flex; gap: 4px; padding: 4px; }
+  .ico { font-size: 17px; display: block; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>לוח - שלוש אפשרויות למראה (על מסך בגודל של ה-Qin)</h1>
+  <div class="themes" id="themes"></div>
+  <div class="note">ערכת הנושא חלה על כל שלוש האפשרויות. "המקור" = הגוונים של הלוח העברי הישן; השאר = ערכות הנושא של עוזר אישי (בהיר/כהה).
+    בכל האפשרויות נשמרים: אותם צבעים לשבת (אדום), שישי (כחול), חנוכה/חג (סגול), ראש חודש, משולש כתום בפינה ליום עם אירוע, ותפריט 3×2.</div>
+</header>
+<div id="out"></div>
+
+<script>
+// ---------- ערכות נושא ----------
+function hex(n){return '#'+n.toString(16).padStart(6,'0')}
+function rgb(h){h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.substr(i,2),16))}
+// אותה נוסחה כמו Ui.mix בעוזר
+function mix(a,b,t){const A=rgb(a),B=rgb(b);return '#'+A.map((x,i)=>Math.trunc(x+(B[i]-x)*t).toString(16).padStart(2,'0')).join('')}
+
+const ORIGINAL = { name:'המקור (HebQin)', chip:'#8e8e8e',
+  bg:'#000000', text:'#ffffff', dim:'#bdbdbd',
+  grid:'#8f8f8f', cell:'#a7a7a7', cellLine:'#c9c9c9', cellText:'#ffffff', shadow:'0 1px 1px #333',
+  head:'#8f8f8f', headText:'#ffffff', nav:'#8f8f8f', navText:'#ffffff',
+  sat:'#ff1a1a', fri:'#2563ea', hol:'#e026ed', rc:'#d03030', mark:'#daa520',
+  sel:'#2f6fb5', selLine:'#7fb0ff', selText:'#ffffff', today:'#4fd0e0',
+  accent:'#f45600', accentText:'#ffffff', card:'#1b1b1b', cardText:'#ffffff', line:'#3a3a3a',
+  btn:'#d9d9d9', btnText:'#000000', btn2:'#f47a00', btn2Text:'#000000',
+  menu:'#101010', menuItem:'#262626', menuText:'#ffffff', menuSel:'#0068de',
+  field:'#ffffff', fieldText:'#888', fieldLine:'#f4a000', status:'#000', statusText:'#fff' };
+
+const SEEDS = [['ענבר','9A4A16'],['טורקיז','006A60'],['כחול','2F5DA8'],['סגול','6750A4'],['ירוק','3B6D11'],['אפור','5F5E5A']];
+function ozer(name, seedHex, dark){
+  const s='#'+seedHex.toLowerCase(), W='#ffffff', B='#000000';
+  let p;
+  if(!dark){ p={primary:s,onPrimary:W,pc:mix(s,W,.8),onPc:mix(s,B,.55),surface:mix(s,W,.965),sc:mix(s,W,.915),sh:mix(s,W,.865),on:mix(s,B,.82)}; }
+  else { p={primary:mix(s,W,.5),onPrimary:mix(s,B,.7),pc:mix(s,B,.45),onPc:mix(s,W,.82),surface:mix(s,B,.9),sc:mix(s,B,.84),sh:mix(s,B,.77),on:mix(s,W,.9)}; }
+  const onv=mix(p.on,p.surface,.3), outl=mix(p.on,p.surface,.55);
+  return { name:name+(dark?' כהה':' בהיר'), chip:dark?p.pc:s,
+    bg:p.surface, text:p.on, dim:onv,
+    grid:p.sh, cell:p.sc, cellLine:p.sh, cellText:p.on, shadow:'none',
+    head:p.sh, headText:p.on, nav:p.primary, navText:p.onPrimary,
+    sat:dark?'#ff8a80':'#c62828', fri:dark?'#8ab4ff':'#1f5fd6', hol:dark?'#e59af0':'#9c27b0', rc:dark?'#ff9e7a':'#c2410c', mark:'#e8a400',
+    sel:p.primary, selLine:p.primary, selText:p.onPrimary, today:p.primary,
+    accent:p.pc, accentText:p.onPc, card:p.sc, cardText:p.on, line:outl,
+    btn:p.pc, btnText:p.onPc, btn2:p.primary, btn2Text:p.onPrimary,
+    menu:p.sc, menuItem:p.sh, menuText:p.on, menuSel:p.primary,
+    field:p.surface, fieldText:onv, fieldLine:p.primary, status:p.surface, statusText:p.on };
+}
+const THEMES=[ORIGINAL]; SEEDS.forEach(([n,h])=>THEMES.push(ozer(n,h,false)));
+const DARK=[]; SEEDS.forEach(([n,h])=>DARK.push(ozer(n,h,true)));
+
+// ---------- נתונים: כסלו תשפ"ז, היום = ל' כסלו (10.12.2026) ----------
+const LET=['א','ב','ג','ד','ה','ו','ש'];
+const HEB=['כ"ח','כ"ט','ל\'','א\'','ב\'','ג\'','ד\'','ה\'','ו\'','ז\'','ח\'','ט\'','י\'','י"א','י"ב','י"ג','י"ד','ט"ו','ט"ז','י"ז','י"ח','י"ט','כ\'','כ"א','כ"ב','כ"ג','כ"ד','כ"ה','כ"ו','כ"ז','כ"ח','כ"ט','ל\'','א\'','ב\''];
+// יום לועזי לכל משבצת: 8.11 עד 12.12
+const G=[]; for(let i=0;i<35;i++){const d=new Date(2026,10,8+i);G.push(d.getDate())}
+const IN=i=>i>=3&&i<=32;             // בתוך כסלו
+const HANUKKAH=i=>i>=27&&i<=34;      // כ"ה כסלו - ב' טבת
+const RC=i=>i===2||i===3||i===32||i===33; // ראש חודש
+const EV=[3,4,23,24,31];             // ימים עם אירוע
+const SEL=32;                        // היום / הנבחר
+
+function color(t,i){ if(HANUKKAH(i)) return t.hol; if(i%7===6) return t.sat; if(RC(i)) return t.rc; if(i%7===5) return t.fri; return t.cellText; }
+
+function status(t){return `<div class="status" style="background:${t.status};color:${t.statusText}"><span>17:25</span><span>▮▮▮ 4G</span></div>`}
+
+// ---------- אפשרות א: נאמן למקור ----------
+function A_month(t, menu){
+  let h=`<div style="background:${t.grid};height:306px;position:relative">`;
+  h+=`<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 6px;color:${t.navText};background:${t.nav};font-size:15px;direction:ltr">
+      <span>◀◀ &nbsp;◀</span><span style="direction:rtl;font-size:16px">כסלו &nbsp;תשפ"ז</span><span>▶&nbsp; ▶▶</span></div>`;
+  h+=`<div class="grid" style="gap:1px;background:${t.cellLine};padding:1px 2px">`;
+  LET.forEach((l,i)=>h+=`<div class="c" style="height:13px;font-size:10px;background:${t.head};color:${i===6?t.sat:i===5?t.fri:t.headText}">${l}</div>`);
+  HEB.forEach((d,i)=>{
+    const s=i===SEL;
+    h+=`<div class="c" style="height:31px;font-size:15px;font-weight:bold;background:${s?t.sel:t.cell};color:${s?t.selText:color(t,i)};text-shadow:${t.shadow};${s?`outline:2px solid ${t.selLine};outline-offset:-2px;`:''}${IN(i)?'':'opacity:.85'}">${d}${EV.includes(i)?`<i class="tri" style="border-color:transparent transparent transparent ${t.mark}"></i>`:''}</div>`;
+  });
+  h+=`</div><div style="text-align:center;color:${t.text===ORIGINAL.text?'#fff':t.cellText};padding:8px 6px;font-size:13px">א' ר"ח, ו' חנוכה, ל' כסלו תשפ"ז,<br>10/12/2026</div>`;
+  if(menu) h+=A_menu(t);
+  return h+`</div>`;
+}
+function A_menu(t){
+  const it=[['⤴','עבור אל'],['↺','חזור להיום'],['⇄','עברי/לועזי'],['☰','הצג ארועים'],['＋','צור ארוע'],['◷','זמנים']];
+  let h=`<div class="abs" style="bottom:0;background:${t.menu};display:grid;grid-template-columns:repeat(3,1fr);gap:1px;padding:1px">`;
+  it.forEach((x,i)=>h+=`<div style="text-align:center;padding:7px 0;background:${i===2?t.menuSel:t.menuItem};color:${i===2?'#fff':t.menuText};font-size:11px"><span class="ico">${x[0]}</span>${x[1]}</div>`);
+  return h+`</div>`;
+}
+function A_events(t){
+  return `<div style="background:${t.bg};height:306px;color:${t.text};position:relative">
+   <div style="background:${t.nav};color:${t.navText};font-size:11px;padding:3px 6px">לוח שנה עברי</div>
+   <div style="text-align:center;font-size:15px;padding:8px 0;border-bottom:1px solid ${t.line}">כ"ט כסלו תשפ"ז<br>9-12-2026</div>
+   <div style="margin:10px 0 0;background:${t.accent};color:${t.accentText};padding:8px">קהל חסידים ד4 בית שמש<br><span style="font-size:12px">יום רביעי כ"ט כסלו · 00:19 - 01:19</span></div>
+   <div style="padding:8px;border-bottom:1px solid ${t.line}">מי ברק<br><span style="font-size:12px;color:${t.dim}">יום רביעי כ"ט כסלו · 10:03 - 11:03</span></div>
+   <div class="abs bar" style="bottom:0;background:${t.bg};border-top:1px solid ${t.line}">
+     <div class="btn" style="background:${t.btn};color:${t.btnText}">מחק הכל</div><div class="btn" style="background:${t.btn};color:${t.btnText}">צור אירוע נוסף</div></div></div>`;
+}
+function A_edit(t){
+  const row=(lbl,a,b)=>`<div style="color:${t.dim};font-size:12px;padding:4px 6px 2px;border-top:1px solid ${t.line}">${lbl}</div>
+    <div style="display:flex;gap:6px;padding:2px 6px 6px"><div class="btn" style="flex:1.6;background:${t.btn};color:${t.btnText};font-weight:normal">${b}</div><div class="btn" style="background:${t.btn};color:${t.btnText};font-weight:normal">${a}</div></div>`;
+  return `<div style="background:${t.bg};height:306px;color:${t.text};position:relative">
+   <div style="background:${t.nav};color:${t.navText};font-size:11px;padding:3px 6px">לוח שנה עברי</div>
+   <div style="color:${t.dim};font-size:12px;padding:4px 6px 2px">אירוע</div>
+   <div style="margin:0 6px 6px;background:${t.field};border:2px solid ${t.fieldLine};color:${t.fieldText};padding:6px">הקש להזנת כותרת</div>
+   ${row('מתאריך','17:26','כ"ט כסלו תשפ"ז')}${row('עד תאריך','18:26','כ"ט כסלו תשפ"ז')}
+   <div style="padding:4px 6px;border-top:1px solid ${t.line}">חזרה <span style="float:left">‹</span><br><span style="font-size:11px;color:${t.dim}">אירוע חד-פעמי</span></div>
+   <div class="abs bar" style="bottom:0;background:${t.bg}"><div class="btn" style="background:${t.btn};color:${t.btnText}">ביטול</div><div class="btn" style="background:${t.btn2};color:${t.btn2Text}">שמור</div></div></div>`;
+}
+
+// ---------- אפשרות ב: המקור, מרוענן ----------
+function B_month(t, menu){
+  let h=`<div style="background:${t.bg};height:306px;position:relative;color:${t.text}">`;
+  h+=`<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 8px;background:${t.nav};color:${t.navText};direction:ltr;font-size:14px">
+      <span>«  ‹</span><span style="direction:rtl;font-weight:bold;font-size:15px">כסלו תשפ"ז <span style="font-weight:normal;font-size:11px;opacity:.85">נוב'-דצמ' 2026</span></span><span>›  »</span></div>`;
+  h+=`<div class="grid" style="gap:2px;padding:3px">`;
+  LET.forEach((l,i)=>h+=`<div class="c" style="height:13px;font-size:10px;font-weight:bold;color:${i===6?t.sat:i===5?t.fri:t.dim}">${l}</div>`);
+  HEB.forEach((d,i)=>{
+    const s=i===SEL;
+    h+=`<div class="c" style="height:32px;border-radius:5px;font-size:14px;font-weight:bold;background:${s?t.sel:t.cell};color:${s?t.selText:color(t,i)};text-shadow:${s?'none':t.shadow};${IN(i)?'':'opacity:.5'}"><span class="g" style="color:${s?t.selText:t.dim}">${G[i]}</span>${d}${EV.includes(i)?`<i class="tri" style="border-color:transparent transparent transparent ${t.mark};border-bottom-left-radius:5px"></i>`:''}</div>`;
+  });
+  h+=`</div><div style="margin:3px 6px;background:${t.card};color:${t.cardText};border-radius:6px;padding:5px 7px;font-size:12px">
+      <b>ה' ל' כסלו · 10.12</b> - א' ר"ח טבת, ו' דחנוכה<br><span style="color:${t.mark}">▸</span> קהל חסידים 00:19</div>`;
+  h+=`<div style="text-align:center;font-size:9px;color:${t.dim}">1/3 חודש · 5 פתיחה · # לועזי · תפריט</div>`;
+  if(menu){
+    const it=[['⤴','עבור אל'],['↺','להיום'],['⇄','עברי/לועזי'],['☰','אירועים'],['＋','אירוע חדש'],['◷','זמנים']];
+    h+=`<div class="abs" style="bottom:0;background:${t.menu};display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:6px;border-radius:10px 10px 0 0;box-shadow:0 -2px 8px rgba(0,0,0,.4)">`;
+    it.forEach((x,i)=>h+=`<div style="text-align:center;padding:6px 0;border-radius:7px;background:${i===2?t.menuSel:t.menuItem};color:${i===2?'#fff':t.menuText};font-size:11px"><span class="ico">${x[0]}</span>${x[1]}</div>`);
+    h+=`</div>`;
+  }
+  return h+`</div>`;
+}
+function B_events(t){
+  const card=(a,b,hl)=>`<div style="margin:5px 6px;border-radius:7px;padding:7px 8px;background:${hl?t.accent:t.card};color:${hl?t.accentText:t.cardText};border-right:4px solid ${t.mark}">${a}<br><span style="font-size:11px;opacity:.8">${b}</span></div>`;
+  return `<div style="background:${t.bg};height:306px;color:${t.text};position:relative">
+   <div style="background:${t.nav};color:${t.navText};padding:6px 8px"><b>כ"ט כסלו תשפ"ז</b> <span style="font-size:11px;opacity:.85">· רביעי 9.12.2026</span></div>
+   <div style="font-size:11px;color:${t.hol};padding:5px 8px 0">ה' דחנוכה</div>
+   ${card('קהל חסידים ד4 בית שמש','00:19 - 01:19 · תזכורת בזמן',true)}${card('מי ברק','10:03 - 11:03','')}
+   <div class="abs bar" style="bottom:0"><div class="btn" style="border-radius:6px;background:${t.btn};color:${t.btnText}">מחק הכל</div><div class="btn" style="border-radius:6px;background:${t.btn2};color:${t.btn2Text}">אירוע נוסף</div></div></div>`;
+}
+function B_edit(t){
+  const f=(lbl,v)=>`<div style="padding:4px 8px;border-bottom:1px solid ${t.line}"><div style="font-size:10px;color:${t.dim}">${lbl}</div><div style="font-size:13px">${v}</div></div>`;
+  return `<div style="background:${t.bg};height:306px;color:${t.text};position:relative">
+   <div style="background:${t.nav};color:${t.navText};padding:6px 8px;font-weight:bold">אירוע חדש</div>
+   <div style="margin:6px 8px;border-radius:6px;border:2px solid ${t.fieldLine};background:${t.field};color:${t.fieldText};padding:6px">שם האירוע</div>
+   ${f('סוג','כללי')}${f('תאריך','כ"ט כסלו תשפ"ז · 9.12.2026')}${f('שעה','17:26 - 18:26')}${f('חזרה','חד-פעמי')}${f('תזכורת','בבוקר היום')}
+   <div class="abs bar" style="bottom:0"><div class="btn" style="border-radius:6px;background:${t.btn};color:${t.btnText}">ביטול</div><div class="btn" style="border-radius:6px;background:${t.btn2};color:${t.btn2Text}">שמירה</div></div></div>`;
+}
+
+// ---------- אפשרות ג: בסגנון העוזר, עם סימנים מוכרים ----------
+function C_month(t, menu){
+  let h=`<div style="background:${t.bg};height:306px;position:relative;color:${t.text}">`;
+  h+=`<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px"><div><div style="font-size:16px;font-weight:bold">כסלו תשפ"ז</div><div style="font-size:10px;color:${t.dim}">נובמבר - דצמבר 2026</div></div>
+      <div style="display:flex;gap:5px"><span style="background:${t.card};border-radius:12px;padding:3px 8px;font-size:11px">היום</span><span style="background:${t.card};border-radius:12px;padding:3px 7px;font-size:11px">⋮</span></div></div>`;
+  h+=`<div class="grid" style="padding:0 4px">`;
+  LET.forEach((l,i)=>h+=`<div class="c" style="height:14px;font-size:10px;color:${i===6?t.sat:i===5?t.fri:t.dim}">${l}</div>`);
+  HEB.forEach((d,i)=>{
+    const s=i===SEL;
+    h+=`<div class="c" style="height:30px"><div class="c" style="width:29px;height:29px;border-radius:50%;font-size:13px;font-weight:${s?'bold':'normal'};background:${s?t.sel:'transparent'};color:${s?t.selText:color(t,i)};${IN(i)?'':'opacity:.45'}">${d}${EV.includes(i)?`<i class="tri" style="border-width:7px 0 0 7px;border-color:transparent transparent transparent ${t.mark}"></i>`:''}</div></div>`;
+  });
+  h+=`</div><div style="margin:4px 6px 0;background:${t.card};color:${t.cardText};border-radius:10px;padding:6px 8px;font-size:12px">
+     <div style="font-weight:bold">יום חמישי, ל' כסלו</div><div style="color:${t.hol};font-size:11px">ראש חודש טבת · ו' דחנוכה</div>
+     <div style="font-size:11px;margin-top:2px">אין אירועים · 2 אירוע חדש</div></div>`;
+  if(menu){
+    const it=['עבור לתאריך (0)','חזור להיום (✱)','עברי / לועזי (#)','רשימת אירועים (8)','אירוע חדש (2)','זמני היום','הגדרות'];
+    h+=`<div class="abs" style="bottom:0;top:40px;background:${t.menu};border-radius:14px 14px 0 0;padding:6px 0;box-shadow:0 -2px 10px rgba(0,0,0,.35)">`;
+    it.forEach((x,i)=>h+=`<div style="padding:6px 14px;font-size:13px;${i===2?`background:${t.menuSel};color:#fff`:`color:${t.menuText}`}">${x}</div>`);
+    h+=`</div>`;
+  }
+  return h+`</div>`;
+}
+function C_events(t){
+  const card=(a,b,hl)=>`<div style="margin:5px 8px;border-radius:12px;padding:8px 10px;background:${hl?t.accent:t.card};color:${hl?t.accentText:t.cardText}">${a}<div style="font-size:11px;opacity:.8">${b}</div></div>`;
+  return `<div style="background:${t.bg};height:306px;color:${t.text};position:relative">
+   <div style="padding:6px 8px"><div style="font-size:16px;font-weight:bold">כ"ט כסלו תשפ"ז</div><div style="font-size:10px;color:${t.dim}">יום רביעי · 9.12.2026 · ה' דחנוכה</div></div>
+   ${card('קהל חסידים ד4 בית שמש','00:19 - 01:19',true)}${card('מי ברק','10:03 - 11:03','')}
+   <div style="margin:5px 8px;color:${t.dim};font-size:12px">זמני היום ›</div>
+   <div class="abs bar" style="bottom:0"><div class="btn" style="border-radius:16px;background:${t.btn};color:${t.btnText}">חזרה</div><div class="btn" style="border-radius:16px;background:${t.btn2};color:${t.btn2Text}">+ אירוע חדש</div></div></div>`;
+}
+function C_edit(t){
+  const f=(lbl,v)=>`<div style="margin:4px 8px;background:${t.card};border-radius:10px;padding:5px 9px"><div style="font-size:10px;color:${t.dim}">${lbl}</div><div style="font-size:13px">${v}</div></div>`;
+  return `<div style="background:${t.bg};height:306px;color:${t.text};position:relative">
+   <div style="padding:6px 8px;font-size:16px;font-weight:bold">אירוע חדש</div>
+   <div style="margin:2px 8px 4px;border-radius:10px;border:2px solid ${t.fieldLine};background:${t.field};color:${t.fieldText};padding:6px">שם האירוע</div>
+   ${f('תאריך','כ"ט כסלו תשפ"ז')}${f('שעה','17:26')}${f('חזרה','חד-פעמי')}${f('תזכורת','בבוקר היום')}
+   <div class="abs bar" style="bottom:0"><div class="btn" style="border-radius:16px;background:${t.btn};color:${t.btnText}">ביטול</div><div class="btn" style="border-radius:16px;background:${t.btn2};color:${t.btn2Text}">שמירה</div></div></div>`;
+}
+
+const OPTIONS=[
+ ['אפשרות א - נאמן למקור','כמעט אחד לאחד: אותו סרגל ניווט עם חצים כפולים, משבצות מרובעות עם קווים, תאריך עברי גדול במרכז, שורת תיאור היום למטה, תפריט 3×2 עם סמלים, רשימת אירועים עם פס מודגש וכפתורים אפורים. רק סדר הכפתורים לפי הכלל (אישור משמאל).',
+   [A_month,t=>A_month(t,true),A_events,A_edit]],
+ ['אפשרות ב - המקור, מרוענן','אותו מבנה בדיוק (משתמש ותיק ימצא הכול באותו מקום), אבל נקי יותר: משבצות מעוגלות עם רווח, מספר לועזי קטן בפינה, כרטיס קטן של היום הנבחר במקום שורת הטקסט, ושורת רמז למקשים.',
+   [B_month,t=>B_month(t,true),B_events,B_edit]],
+ ['אפשרות ג - בסגנון עוזר אישי','מראה אחיד עם העוזר ושאר האפליקציות, ומהמקור נשארים הצבעים של הימים, המשולש לאירוע וסדר הימים. התפריט הוא רשימה עם המקש של כל פעולה.',
+   [C_month,t=>C_month(t,true),C_events,C_edit]],
+];
+const CAPS=['חודש','תפריט','אירועי היום','אירוע חדש'];
+
+let cur=0, dark=false;
+function themeList(){ return [ORIGINAL].concat(dark?DARK:THEMES.slice(1)); }
+function draw(){
+  const tl=themeList(), t=tl[Math.min(cur,tl.length-1)];
+  const bar=document.getElementById('themes'); bar.innerHTML='';
+  tl.forEach((x,i)=>{const b=document.createElement('button');b.textContent=x.name;b.style.background=x.chip;if(i===cur)b.className='on';b.onclick=()=>{cur=i;draw()};bar.appendChild(b)});
+  const m=document.createElement('span');m.className='mode';
+  [['בהיר',false],['כהה',true]].forEach(([n,v])=>{const b=document.createElement('button');b.textContent=n;if(dark===v)b.className='on';b.onclick=()=>{dark=v;draw()};m.appendChild(b)});
+  bar.appendChild(m);
+  let h='';
+  OPTIONS.forEach(([title,desc,screens])=>{
+    h+=`<section><h2>${title}</h2><p>${desc}</p><div class="row">`;
+    screens.forEach((f,i)=>h+=`<div><div class="phone" style="background:${t.bg}">${status(t)}${f(t)}</div><div class="cap">${CAPS[i]}</div></div>`);
+    h+=`</div></section>`;
+  });
+  document.getElementById('out').innerHTML=h;
+}
+draw();
+</script>
+</body>
+</html>

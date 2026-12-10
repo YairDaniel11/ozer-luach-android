@@ -44,14 +44,14 @@ abstract class Base extends Activity {
 
     /** פס עליון: כותרת (ותת-כותרת), וכפתורי פעולה משמאל. מחזיר את אזור הכפתורים. */
     LinearLayout topBar(CharSequence title, CharSequence subtitle) {
-        LinearLayout bar = ui.row();
-        bar.setPadding(ui.dp(16), ui.dp(8), ui.dp(8), ui.dp(4));
+        LinearLayout bar = ui.navBar();
+        bar.setPadding(ui.dp(12), ui.dp(6), ui.dp(8), ui.dp(6));
         LinearLayout texts = ui.column();
-        TextView t = ui.text(title, 20, ui.onSurface, true);
+        TextView t = ui.text(title, 17, ui.calNavText, true);
         t.setSingleLine(true);
         texts.addView(t);
         if (subtitle != null) {
-            TextView s = ui.text(subtitle, 13, ui.onSurfaceVariant, false);
+            TextView s = ui.text(subtitle, 12, Ui.mix(ui.calNavText, ui.calNav, 0.2f), false);
             s.setSingleLine(true);
             texts.addView(s);
         }

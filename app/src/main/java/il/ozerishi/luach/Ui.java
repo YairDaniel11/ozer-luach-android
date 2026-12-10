@@ -34,14 +34,21 @@ final class Ui {
 
     // ---------- ערכות צבע ----------
 
-    static final String[] PALETTE_NAMES = {"ענבר", "טורקיז", "כחול", "סגול", "ירוק", "אפור"};
-    static final int[] PALETTE_SEEDS = {0xFF9A4A16, 0xFF006A60, 0xFF2F5DA8, 0xFF6750A4, 0xFF3B6D11, 0xFF5F5E5A};
+    static final String[] PALETTE_NAMES = {"ענבר", "טורקיז", "כחול", "סגול", "ירוק", "אפור", "מקורי (הלוח העברי)"};
+    static final int[] PALETTE_SEEDS = {0xFF9A4A16, 0xFF006A60, 0xFF2F5DA8, 0xFF6750A4, 0xFF3B6D11, 0xFF5F5E5A, 0xFF8F8F8F};
+    /** הערכה "מקורי": הגוונים של הלוח העברי הישן (HebQin) - רקע שחור, משבצות אפורות, כתום להדגשה. תמיד כהה. */
+    static final int ORIGINAL = 6;
 
     final boolean dark;
     final int primary, onPrimary, primaryContainer, onPrimaryContainer;
     final int surface, surfaceContainer, surfaceHigh, onSurface, onSurfaceVariant, outline;
     final int error, errorContainer, onErrorContainer, ring;
     final float scale;
+    /** צבעי הלוח (חודש/יום/אירועים): משבצת, ניווט, נבחר, היום, סוגי ימים, סימון אירוע, הדגשה. */
+    final int calCell, calText, calNav, calNavText, calSel, calSelText, calToday;
+    final int daySat, dayFri, dayHoliday, dayRoshChodesh, eventMark, accent, onAccent;
+    /** צל לטקסט במשבצות (כמו במקור). */
+    final boolean calShadow;
     private final Context ctx;
     private final float density;
 
@@ -53,7 +60,20 @@ final class Ui {
         int seed = PALETTE_SEEDS[p];
         dark = isDark(c);
         int white = Color.WHITE, black = Color.BLACK;
-        if (!dark) {
+        if (p == ORIGINAL) {
+            primary = 0xFFF47A00;
+            onPrimary = black;
+            primaryContainer = 0xFFD9D9D9;
+            onPrimaryContainer = black;
+            surface = black;
+            surfaceContainer = 0xFF1B1B1B;
+            surfaceHigh = 0xFF2E2E2E;
+            onSurface = white;
+            error = 0xFFFFB4AB;
+            errorContainer = 0xFF93000A;
+            onErrorContainer = 0xFFFFDAD6;
+            ring = 0xFF4FD0E0;
+        } else if (!dark) {
             primary = seed;
             onPrimary = white;
             primaryContainer = mix(seed, white, 0.80f);
@@ -82,6 +102,69 @@ final class Ui {
         }
         onSurfaceVariant = mix(onSurface, surface, 0.30f);
         outline = mix(onSurface, surface, 0.55f);
+        eventMark = 0xFFE8A400;
+        if (p == ORIGINAL) {
+            calCell = 0xFFA7A7A7;
+            calText = white;
+            calNav = 0xFF8F8F8F;
+            calNavText = white;
+            calSel = 0xFF2F6FB5;
+            calSelText = white;
+            calToday = 0xFF4FD0E0;
+            daySat = 0xFFFF1A1A;
+            dayFri = 0xFF2563EA;
+            dayHoliday = 0xFFE026ED;
+            dayRoshChodesh = 0xFFC00000;
+            accent = 0xFFF45600;
+            onAccent = white;
+            calShadow = true;
+        } else {
+            calCell = surfaceContainer;
+            calText = onSurface;
+            calNav = primary;
+            calNavText = onPrimary;
+            calSel = primary;
+            calSelText = onPrimary;
+            calToday = dark ? mix(seed, white, 0.75f) : mix(seed, black, 0.35f);
+            daySat = dark ? 0xFFFF8A80 : 0xFFC62828;
+            dayFri = dark ? 0xFF8AB4FF : 0xFF1F5FD6;
+            dayHoliday = dark ? 0xFFE59AF0 : 0xFF9C27B0;
+            dayRoshChodesh = dark ? 0xFFFF9E7A : 0xFFC2410C;
+            accent = primaryContainer;
+            onAccent = onPrimaryContainer;
+            calShadow = false;
+        }
+    }
+
+    /** גופן התאריכים: מעט דק מהדגשה מלאה (medium מאנדרואיד 5; לפני כן - רגיל). */
+    static Typeface dateFont() {
+        return Build.VERSION.SDK_INT >= 21 ? Typeface.create("sans-serif-medium", Typeface.NORMAL) : Typeface.DEFAULT;
+    }
+
+    /** פס עליון בצבע הניווט (כמו פס החודש). */
+    LinearLayout navBar() {
+        LinearLayout bar = row();
+        bar.setBackgroundColor(calNav);
+        bar.setPadding(dp(8), dp(5), dp(8), dp(5));
+        return bar;
+    }
+
+    /** כרטיס אירוע: רקע מעוגל ופס בצבע הסימון בצד ימין. hl = מודגש (כתום במקור). */
+    LinearLayout eventCard(boolean hl) {
+        LinearLayout l = column();
+        GradientDrawable bg = shape(hl ? accent : surfaceContainer, 7);
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new Drawable[]{
+                shape(eventMark, 7), bg});
+        ld.setLayerInset(1, 0, 0, dp(4), 0);
+        StateListDrawable s = new StateListDrawable();
+        GradientDrawable focused = shape(hl ? accent : surfaceContainer, 7);
+        focused.setStroke(dp(3), ring);
+        s.addState(new int[]{android.R.attr.state_focused}, focused);
+        s.addState(new int[]{android.R.attr.state_pressed}, focused);
+        s.addState(new int[]{}, ld);
+        l.setBackgroundDrawable(s);
+        l.setPadding(dp(12), dp(8), dp(10), dp(8));
+        return l;
     }
 
     static boolean systemDark(Context c) {
@@ -90,6 +173,7 @@ final class Ui {
     }
 
     static boolean isDark(Context c) {
+        if (Prefs.palette(c) == ORIGINAL) return true;
         int m = Prefs.mode(c);
         if (m == Prefs.MODE_DARK) return true;
         if (m == Prefs.MODE_LIGHT) return false;
@@ -318,6 +402,58 @@ final class Ui {
             int width = (int) (ctx.getResources().getDisplayMetrics().widthPixels * 0.92f);
             w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
         }
+        return d;
+    }
+
+    /**
+     * תפריט אריחים, 3 בשורה (כמו התפריט של הלוח המקורי). keys = המקש הקצר שמוצג גדול (ריק = בלי),
+     * back = אינדקס האריח שהוא "חזרה" (סוגר בלי בחירה; בשורה RTL אינדקס 0 בכל שורה הוא הימני).
+     */
+    Dialog tiles(String title, String[] keys, String[] labels, int back, final OnChoose cb) {
+        LinearLayout grid = column();
+        final Dialog d = base(title, grid);
+        View first = null;
+        LinearLayout line = null;
+        for (int i = 0; i < labels.length; i++) {
+            if (i % 3 == 0) {
+                line = row();
+                if (Build.VERSION.SDK_INT >= 17) line.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                line.setPadding(dp(8), 0, dp(8), 0);
+                grid.addView(line, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            final int idx = i;
+            final boolean isBack = i == back;
+            String k = keys[i] == null ? "" : keys[i];
+            TextView t = text(k.length() > 0 ? k + "\n" + labels[i] : labels[i], 13, isBack ? onPrimaryContainer : onSurface, false);
+            if (k.length() > 0) {
+                android.text.SpannableString ss = new android.text.SpannableString(k + "\n" + labels[i]);
+                ss.setSpan(new android.text.style.RelativeSizeSpan(1.5f), 0, k.length(), 0);
+                ss.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, k.length(), 0);
+                t.setText(ss);
+            }
+            t.setGravity(Gravity.CENTER);
+            t.setFocusable(true);
+            t.setClickable(true);
+            t.setMinHeight(dp(56));
+            t.setPadding(dp(4), dp(6), dp(4), dp(6));
+            t.setBackgroundDrawable(isBack ? states(primaryContainer, onPrimaryContainer, 8) : states(surfaceContainer, onSurface, 8));
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (isBack) {
+                        d.cancel();
+                        return;
+                    }
+                    d.dismiss();
+                    cb.onChoose(idx);
+                }
+            });
+            LinearLayout.LayoutParams l = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            l.setMargins(dp(3), dp(3), dp(3), dp(3));
+            line.addView(t, l);
+            if (first == null) first = t;
+        }
+        d.show();
+        if (first != null) first.requestFocus();
         return d;
     }
 

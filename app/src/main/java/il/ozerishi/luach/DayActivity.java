@@ -24,11 +24,11 @@ public class DayActivity extends Base {
         super.onCreate(b);
         rd = b != null ? b.getLong(MainActivity.EXTRA_RD, MainActivity.today())
                 : getIntent().getLongExtra(MainActivity.EXTRA_RD, MainActivity.today());
-        LinearLayout bar = ui.row();
-        bar.setPadding(ui.dp(16), ui.dp(6), ui.dp(8), ui.dp(2));
+        LinearLayout bar = ui.navBar();
+        bar.setPadding(ui.dp(12), ui.dp(6), ui.dp(8), ui.dp(6));
         LinearLayout texts = ui.column();
-        title = ui.text("", 19, ui.onSurface, true);
-        subtitle = ui.text("", 13, ui.onSurfaceVariant, false);
+        title = ui.text("", 17, ui.calNavText, true);
+        subtitle = ui.text("", 12, Ui.mix(ui.calNavText, ui.calNav, 0.2f), false);
         texts.addView(title);
         texts.addView(subtitle);
         bar.addView(texts, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -69,11 +69,23 @@ public class DayActivity extends Base {
     void addExtra(LinearLayout body, final long rd) {
         body.addView(ui.section("אירועים"));
         Rules.Settings s = Prefs.rules(this);
+        boolean firstCard = true;
         for (final Event e : Store.get(this).all()) {
             if (Rules.occurrences(e, rd, rd, s).isEmpty()) continue;
-            item(body, Rules.label(e, rd), e.dateText() + (e.note.length() > 0 ? " · " + e.note : ""), new View.OnClickListener() {
+            // כרטיס עם פס בצבע הסימון; הראשון מודגש (כתום במקור)
+            LinearLayout c = ui.eventCard(firstCard);
+            int fg = firstCard ? ui.onAccent : ui.onSurface;
+            c.addView(ui.text(Rules.label(e, rd), 15, fg, false));
+            c.addView(ui.text(e.dateText() + (e.note.length() > 0 ? " · " + e.note : ""), 12, Ui.mix(fg, firstCard ? ui.accent : ui.surfaceContainer, 0.25f), false));
+            c.setFocusable(true);
+            c.setClickable(true);
+            c.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { EventActivity.open(DayActivity.this, e.id); }
             });
+            LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ui.margins(lp, 8, 3, 8, 3);
+            body.addView(c, lp);
+            firstCard = false;
         }
         item(body, "+ אירוע חדש ביום הזה (2)", null, new View.OnClickListener() {
             @Override public void onClick(View v) { EventActivity.create(DayActivity.this, rd); }
