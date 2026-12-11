@@ -20,7 +20,7 @@ final class Ics {
         line(sb, "VERSION:2.0");
         line(sb, "PRODID:-//ozer-ishi//luach//HE");
         line(sb, "CALSCALE:GREGORIAN");
-        line(sb, "X-WR-CALNAME:" + esc("לוח"));
+        line(sb, "X-WR-CALNAME:" + esc("לוח שנה עברי"));
         String stamp = stampNow();
         for (Event e : events) {
             String rrule = null;

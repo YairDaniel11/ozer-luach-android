@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>לוח - המראה המתוקן (קרוב יותר למקור)</title>
+<style>
+  body { margin: 0; font-family: Arial, "Segoe UI", sans-serif; background: #e6e8ec; color: #222; }
+  header { position: sticky; top: 0; z-index: 9; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.15); padding: 10px 20px; }
+  h1 { font-size: 19px; margin: 0 0 6px; }
+  header button { border: 2px solid transparent; border-radius: 16px; padding: 5px 12px; font-size: 14px; cursor: pointer; font-family: inherit; color: #fff; margin-inline-end: 6px; }
+  header button.on { border-color: #000; }
+  .note { font-size: 13px; color: #555; margin-top: 5px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 26px; padding: 20px; }
+  .cap { text-align: center; font-size: 13px; color: #444; margin-top: 8px; max-width: 324px; }
+  .phone { width: 240px; height: 320px; zoom: 1.35; overflow: hidden; position: relative; border-radius: 3px;
+           box-shadow: 0 0 0 6px #222, 0 4px 14px rgba(0,0,0,.35); font-size: 13px; line-height: 1.2; }
+  .status { height: 14px; font-size: 9px; display: flex; justify-content: space-between; align-items: center; padding: 0 4px; direction: ltr; }
+  .scr { height: 306px; position: relative; overflow: hidden; }
+  .abs { position: absolute; left: 0; right: 0; }
+  .nav { display: flex; align-items: center; height: 36px; padding: 0 4px; }
+  .nav .title { flex: 1; text-align: center; font-size: 18px; }
+  .tri { display: inline-block; width: 0; height: 0; border-style: solid; margin: 0 4px; }
+  .r { border-width: 8px 0 8px 8px; }  /* מצביע ימינה */
+  .l { border-width: 8px 8px 8px 0; }  /* מצביע שמאלה */
+  .letters, .days { display: grid; grid-template-columns: repeat(7, 1fr); direction: rtl; }
+  .letters div { height: 16px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: bold; }
+  .days div { height: 37px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: bold; position: relative; box-sizing: border-box; }
+  .days .ev::after { content: ""; position: absolute; left: 0; bottom: 0; border-style: solid; border-width: 10px 0 0 10px; border-color: transparent transparent transparent var(--mark); transform: rotate(0deg); }
+  .bar { display: flex; gap: 4px; padding: 4px; direction: rtl; }
+  .bar div { flex: 1; text-align: center; padding: 10px 0; font-weight: bold; border-radius: 3px; }
+  .row { padding: 8px 14px; min-height: 36px; box-sizing: border-box; }
+  .row small { display: block; font-size: 12px; margin-top: 1px; }
+  .sec { font-size: 12px; font-weight: bold; padding: 10px 14px 3px; }
+  .dlg { position: absolute; left: 8px; right: 8px; border-radius: 22px; padding: 14px 8px 8px; }
+  .dlg h3 { margin: 0 0 8px; padding: 0 10px; font-size: 18px; }
+  .tile { text-align: center; padding: 8px 0; margin: 1px; border-radius: 2px; font-size: 12px; flex: 1; }
+  .tile b { display: block; font-size: 18px; }
+  .wheel { flex: 1; margin: 0 3px; text-align: center; }
+  .wheel .pm { background: var(--btn); color: var(--btnText); border-radius: 3px; padding: 5px 0; font-weight: bold; }
+  .wheel .v { margin: 4px 0; padding: 11px 0; font-size: 22px; font-weight: bold; border-radius: 4px; background: var(--card); }
+  .ring { outline: 3px solid var(--ring); outline-offset: -3px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>לוח - המראה המתוקן, קרוב יותר ללוח העברי המקורי</h1>
+  <div id="themes"></div>
+  <div class="note">בנוי על מבנה המסכים של המקור: פס ניווט עם משולשים, משבצות גדולות עם תאריכים גדולים, תיאור היום גדול במרכז, שורות אירוע מלבניות (הראשונה בכתום), גלגלי שעה ותאריך עם + ו-−. אישור תמיד משמאל וביטול מימין.</div>
+</header>
+<div class="grid" id="out"></div>
+<script>
+function rgb(h){h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.substr(i,2),16))}
+function mix(a,b,t){const A=rgb(a),B=rgb(b);return '#'+A.map((x,i)=>Math.trunc(x+(B[i]-x)*t).toString(16).padStart(2,'0')).join('')}
+const ORIG={name:'מקורי (שיאומי S1+)',chip:'#8e8e8e',bg:'#000000',text:'#ffffff',dim:'#bdbdbd',grid:'#8f8f8f',line:'#c9c9c9',cell:'#a7a7a7',cellText:'#ffffff',out:'#5c5c5c',shadow:'0 1px 1px #333',
+ nav:'#8f8f8f',navText:'#fff',sat:'#ff1a1a',fri:'#2563ea',hol:'#e026ed',rc:'#c00000',sel:'#2f6fb5',selLine:'#9cc3f5',today:'#4fd0e0',accent:'#f45600',accentText:'#fff',
+ card:'#1b1b1b',high:'#2e2e2e',btn:'#d9d9d9',btnText:'#000',primary:'#f47a00',onPrimary:'#000',ring:'#4fd0e0',mark:'#e8a400',field:'#fff',fieldText:'#555',line2:'#444'};
+function ozer(seed){const s=seed,W='#ffffff',B='#000000';
+ const p={primary:s,onPrimary:W,pc:mix(s,W,.8),onPc:mix(s,B,.55),surface:mix(s,W,.965),sc:mix(s,W,.915),sh:mix(s,W,.865),on:mix(s,B,.82)};
+ return {name:'ענבר (בהיר)',chip:s,bg:p.surface,text:p.on,dim:mix(p.on,p.surface,.3),grid:p.sh,line:mix(p.sh,p.on,.12),cell:p.sc,cellText:p.on,out:mix(p.on,p.sc,.55),shadow:'none',
+  nav:p.primary,navText:p.onPrimary,sat:'#c62828',fri:'#1f5fd6',hol:'#9c27b0',rc:'#c2410c',sel:p.primary,selLine:p.onPc,today:mix(s,B,.35),accent:p.pc,accentText:p.onPc,
+  card:p.sc,high:p.sh,btn:p.pc,btnText:p.onPc,primary:p.primary,onPrimary:p.onPrimary,ring:mix(s,B,.45),mark:'#e8a400',field:p.surface,fieldText:mix(p.on,p.surface,.3),line2:mix(p.on,p.surface,.55)};}
+const THEMES=[ORIG,ozer('#9A4A16')];
+let cur=0;
+
+const HEB=['כ"ח','כ"ט','ל\'','א\'','ב\'','ג\'','ד\'','ה\'','ו\'','ז\'','ח\'','ט\'','י\'','י"א','י"ב','י"ג','י"ד','ט"ו','ט"ז','י"ז','י"ח','י"ט','כ\'','כ"א','כ"ב','כ"ג','כ"ד','כ"ה','כ"ו','כ"ז','כ"ח','כ"ט','ל\'','א\'','ב\''];
+const LET=['א','ב','ג','ד','ה','ו','ש'];
+const IN=i=>i>=3&&i<=32, HAN=i=>i>=27&&i<=34, RC=i=>i===2||i===3||i===32||i===33, EV=[3,4,23,24,31], SEL=32;
+function dc(t,i){if(HAN(i))return t.hol; if(i%7===6)return t.sat; if(RC(i))return t.rc; if(i%7===5)return t.fri; return t.cellText;}
+const st=t=>`<div class="status" style="background:${t.bg};color:${t.text}"><span>17:25</span><span>▮▮▮ 4G</span></div>`;
+function tri(cls,col,n){return Array(n).fill(`<span class="tri ${cls}" style="border-color:transparent transparent transparent ${col};${cls==='l'?`border-color:transparent ${col} transparent transparent`:''}"></span>`).join('')}
+
+// ---- חודש ----
+function month(t,menu){
+ let h=`<div class="scr" style="background:${t.grid};color:${t.text}">
+ <div class="nav" style="background:${t.nav};color:${t.navText}"><span>${tri('r',t.navText,2)}</span><span>${tri('r',t.navText,1)}</span><span class="title">כסלו תשפ"ז</span><span>${tri('l',t.navText,1)}</span><span>${tri('l',t.navText,2)}</span></div>
+ <div class="letters" style="background:${t.grid}">${LET.map((l,i)=>`<div style="color:${i===6?t.sat:i===5?t.fri:t.text}">${l}</div>`).join('')}</div>
+ <div class="days" style="background:${t.line};gap:1px;padding:1px;--mark:${t.mark}">${HEB.map((d,i)=>{const s=i===SEL;
+   return `<div class="${EV.includes(i)?'ev':''}" style="background:${s?t.sel:IN(i)?t.cell:mix(t.cell,t.grid,.35)};color:${s?'#fff':IN(i)?dc(t,i):t.out};text-shadow:${IN(i)&&t.shadow};${s?`outline:3px solid ${t.selLine};outline-offset:-3px`:''}">${d}</div>`}).join('')}</div>
+ <div style="text-align:center;font-size:18px;padding:7px 8px;color:${t.text};text-shadow:${t.shadow}">א' ר"ח, ו' חנוכה, ל' כסלו תשפ"ז,<br>10/12/2026 (היום)</div>`;
+ if(menu){const it=[['0','עבור אל'],['✱','להיום'],['#','לועזי'],['8','אירועים'],['2','אירוע חדש'],['','הגדרות']];
+  h+=`<div class="abs" style="bottom:0;background:${t.card};padding:3px"><div style="text-align:center;font-size:17px;padding:5px;color:${t.text}">תפריט</div><div style="display:grid;grid-template-columns:repeat(3,1fr);direction:rtl">${it.map((x,i)=>`<div class="tile ${i===0?'ring':''}" style="background:${i===0?t.high:t.high};color:${t.text}">${x[0]?`<b>${x[0]}</b>`:'<b>&nbsp;</b>'}${x[1]}</div>`).join('')}</div></div>`;}
+ return h+'</div>';
+}
+// ---- יום ----
+function dayTop(t){return `<div class="nav" style="background:${t.nav};color:${t.navText};height:42px;padding:0 12px"><div style="flex:1"><b style="font-size:17px">רביעי, כ"ט בכסלו תשפ"ז</b><div style="font-size:11px">9.12.2026</div></div></div>`}
+function ev(t,hl,a,time,note){const fg=hl?t.accentText:t.text,bg=hl?t.accent:t.bg;
+ return `<div style="background:${bg};color:${fg};padding:8px 12px;border-bottom:1px solid ${t.line2}"><div style="font-size:19px;font-weight:bold">${a}</div>${time?`<div style="font-size:16px;opacity:.85">${time}</div>`:''}${note?`<div style="height:1px;background:currentColor;opacity:.45;margin:6px 0"></div><div style="font-size:16px;opacity:.9">${note}</div>`:''}</div>`}
+function day1(t){return `<div class="scr" style="background:${t.bg};color:${t.text}">${dayTop(t)}
+ <div style="font-size:14px;color:${t.dim};padding:6px 14px 2px">ה' דחנוכה · פרשת השבוע: מקץ</div>
+ ${ev(t,true,'קהל חסידים ד4 בית שמש','00:19','שיעור אחרי תפילת שחרית')}${ev(t,false,'מי ברק','10:03','')}
+ <div class="row ring" style="background:${t.card};margin:2px 0;font-size:16px">+ אירוע חדש ביום הזה</div>
+ <div class="sec" style="color:${t.primary}">זמני היום - בני ברק</div>
+ <div class="row" style="padding:2px 14px;display:flex;justify-content:space-between;font-size:15px"><span>עלות השחר (16.1°)</span><b>05:13</b></div></div>`}
+function day2(t){const r=(a,b)=>`<div style="display:flex;justify-content:space-between;padding:2px 14px;font-size:15px"><span>${a}</span><b>${b}</b></div>`;
+ return `<div class="scr" style="background:${t.bg};color:${t.text}">${dayTop(t)}
+ <div class="sec" style="color:${t.primary}">זמני היום - בני ברק</div>${r('עלות השחר (72 דקות)','05:18')}${r('הנץ החמה','06:30')}${r('סוף זמן ק"ש - מג"א','08:25')}${r('חצות','11:46')}${r('שקיעה','16:34')}${r('צאת הכוכבים','17:16')}
+ <div style="font-size:11px;color:${t.dim};padding:3px 14px">חישוב אסטרונומי בגובה פני הים - לא תחליף ללוח זמנים מוסמך.</div>
+ <div class="sec" style="color:${t.primary}">לימוד יומי</div>
+ <div style="padding:0 14px;font-size:15px;line-height:1.35">דף יומי בבלי: ערכין כ"ג<br>דף יומי ירושלמי: ברכות י"ב<br>משנה יומית: ברכות ג', ה'-ו'</div></div>`}
+// ---- עריכה ----
+function edit(t){
+ return `<div class="scr" style="background:${t.bg};color:${t.text}"><div class="nav" style="background:${t.nav};color:${t.navText};height:36px;padding:0 12px"><b style="font-size:17px">אירוע חדש</b></div>
+ <div style="margin:18px 14px 4px;border-bottom:2px solid ${t.primary};font-size:23px;color:${t.dim};padding:4px 2px">שם האירוע</div>
+ <div style="margin:2px 14px 6px;border-bottom:1px solid ${t.line2};font-size:17px;color:${t.dim};padding:6px 2px;height:34px">הערה</div>
+ <div class="row" style="border-bottom:1px solid ${t.line2}">סוג, חזרה ושעה<small style="color:${t.dim}">אירוע · חד-פעמי · כל היום</small></div>
+ <div class="row" style="border-bottom:1px solid ${t.line2}">תאריך<small style="color:${t.dim}">9-12-2026 - כ"ט בכסלו תשפ"ז</small></div>
+ <div class="sec" style="color:${t.primary}">התראות</div>
+ <div class="row" style="padding:4px 14px">☑ בבוקר היום</div><div class="row" style="padding:4px 14px">☐ בערב שלפני</div>
+ <div class="abs bar" style="bottom:0"><div style="background:${t.btn};color:${t.btnText}">ביטול</div><div style="background:${t.primary};color:${t.onPrimary}">שמירה</div></div></div>`}
+function dlgBase(t,inner,top){return `<div class="scr" style="background:${t.bg};color:${t.text}"><div style="opacity:.35">${edit(t).replace('class="scr"','')}</div><div class="dlg" style="top:${top}px;background:${t.high};color:${t.text}">${inner}</div></div>`}
+function opts(t){const r=(a,b,f)=>`<div class="row ${f?'ring':''}" style="border-radius:4px">${a}<small style="color:${t.dim}">${b}</small></div>`;
+ return dlgBase(t,`<h3>סוג, חזרה ושעה</h3>${r('סוג','אירוע',1)}${r('חזרה','חד-פעמי')}${r('שעה','כל היום')}<div class="bar"><div style="background:${t.primary};color:${t.onPrimary}">סגירה</div></div>`,50)}
+function time(t){const w=v=>`<div class="wheel"><div class="pm">+</div><div class="v ${v==='18'?'ring':''}">${v}</div><div class="pm">−</div></div>`;
+ return dlgBase(t,`<h3>שעה</h3><div style="display:flex;direction:ltr;padding:0 10px;align-items:center">${w('18')}<b style="font-size:26px;margin:0 4px">:</b>${w('30')}</div><div style="text-align:center;font-size:11px;color:${t.dim};padding:6px">חצים למעלה/למטה - גלילה · אישור - בוצע</div><div class="bar"><div style="background:${t.btn};color:${t.btnText}">ביטול</div><div style="background:${t.btn};color:${t.btnText}">כל היום</div><div style="background:${t.primary};color:${t.onPrimary}">בוצע</div></div>`,32)}
+function date(t){const w=(v,f,fl)=>`<div class="wheel" style="flex:${fl}"><div class="pm">+</div><div class="v ${f?'ring':''}" style="font-size:19px">${v}</div><div class="pm">−</div></div>`;
+ return dlgBase(t,`<h3>תאריך</h3><div style="display:flex;padding:0 6px">${w('כ"ט',1,1)}${w('כסלו',0,1.5)}${w('תשפ"ז',0,1.5)}</div><div style="text-align:center;font-size:14px;color:${t.dim};padding:6px 0 0">9.12.2026</div><div style="text-align:center;font-size:11px;color:${t.dim};padding:2px">חצים למעלה/למטה - גלילה · # עברי/לועזי · אישור - בוצע</div><div class="bar"><div style="background:${t.btn};color:${t.btnText}">ביטול</div><div style="background:${t.btn};color:${t.btnText}">לועזי</div><div style="background:${t.primary};color:${t.onPrimary}">בוצע</div></div>`,26)}
+function settings(t){const r=(a,b)=>`<div class="row" style="border-bottom:1px solid ${t.line2}">${a}${b?`<small style="color:${t.dim}">${b}</small>`:''}</div>`;
+ return `<div class="scr" style="background:${t.bg};color:${t.text}"><div class="nav" style="background:${t.nav};color:${t.navText};height:36px;padding:0 12px"><b style="font-size:17px">הגדרות</b></div>
+ ${r('רשימת האירועים','15 אירועים').replace('class="row"','class="row ring"')}${r('הגדרות אירועים חוזרים','אדר, יום ל\' בחודש וכו\' - בהכרעה שלך')}
+ <div class="sec" style="color:${t.primary}">זמנים</div>${r('עיר לזמני היום','בני ברק')}${r('הדלקת נרות לפני השקיעה','20 דקות')}
+ <div class="sec" style="color:${t.primary}">תזכורות</div>${r('תזכורת בבוקר - בשעה','09:00')}</div>`}
+
+const SCREENS=[[t=>month(t,false),'חודש - משולשי ניווט, תאריכים גדולים, ימים מחוץ לחודש באפור'],[t=>month(t,true),'תפריט - בלי "זמני היום", "אודות" ו"חזרה"'],
+ [day1,'יום - המיקוד על "אירוע חדש"; אירוע: שם גדול, שעה מתחת, הערה אחריו עם קו'],[day2,'יום (המשך גלילה) - זמני היום ולימוד יומי חדש, בלי רמב"ם'],
+ [edit,'עריכת אירוע - שם גדול, הערה מתחתיו, תפריט קטן אחד'],[opts,'התפריט הקטן: סוג, חזרה, שעה'],[time,'שעה - גלילה בין שעות ודקות, בלי הקלדה'],[date,'תאריך - גלילה, עברי/לועזי'],[settings,'הגדרות - רשימת האירועים ראשונה']];
+function draw(){
+ const t=THEMES[cur];
+ document.getElementById('themes').innerHTML=THEMES.map((x,i)=>`<button class="${i===cur?'on':''}" style="background:${x.chip}" onclick="cur=${i};draw()">${x.name}</button>`).join('');
+ document.getElementById('out').innerHTML=SCREENS.map(([f,c])=>`<div><div class="phone" style="background:${t.bg};--btn:${t.btn};--btnText:${t.btnText};--card:${t.card};--ring:${t.ring}">${st(t)}${f(t)}</div><div class="cap">${c}</div></div>`).join('');
+}
+draw();
+</script>
+</body>
+</html>

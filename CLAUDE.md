@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-# לוח (`il.ozerishi.luach`)
+# לוח שנה עברי (`il.ozerishi.luach`; שם התצוגה של האפליקציה - "לוח שנה עברי")
 
 לוח שנה עברי ולועזי עם אירועים ותזכורות - אפליקציה נלווית ל"עוזר אישי" (מאגר `YairDaniel11/ozer-ishi-android`), ומחליפה את HebQin (`com.sec.jewishcalendar`) של ה-Qin. עובדת לגמרי לבד: בלי העוזר, בלי רשת (חוץ מבדיקת עדכונים) ובלי root. Java, minSdk 19, compileSdk/targetSdk 36, בלי AndroidX ובלי XML לממשק. מכשיר יעד: Xiaomi/Duoqin Qin 1S+ (מקשים, 2 ליבות, 512MB). כל התקשורת עם המשתמש - בעברית בלבד. מסמך-האם: `docs/ecosystem.md` במאגר העוזר (פרקים 0-2 ו-5).
 

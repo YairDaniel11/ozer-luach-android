@@ -376,7 +376,7 @@ public class SettingsActivity extends Base {
     }
 
     static void about(Activity a, Ui ui) {
-        ui.message("לוח", "לוח - לוח שנה עברי ולועזי, " + Updater.current(a) + "\n\n"
+        ui.message("לוח שנה עברי", "לוח שנה עברי ולועזי, " + Updater.current(a) + "\n\n"
                 + "חגים ופרשות - מנהג ארץ ישראל. זמני היום - חישוב אסטרונומי בגובה פני הים, לא תחליף ללוח זמנים מוסמך.\n\n"
                 + "אפליקציה נלווית ל\"עוזר אישי\", ועובדת גם בלעדיו: בלי רשת (חוץ מבדיקת עדכונים) ובלי root.", true);
     }
