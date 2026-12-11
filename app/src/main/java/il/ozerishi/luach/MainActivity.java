@@ -83,6 +83,24 @@ public class MainActivity extends Base implements MonthView.Listener {
         ui.margins(sp, 6, 4, 6, 2);
         root.addView(sv, sp);
 
+        // במכשיר מגע אין מקש תפריט: שורת כפתורים תחתונה (הגדרות משמאל, תפריט מימין)
+        if (!Prefs.keypad(this)) {
+            TextView bSettings = ui.tonal("הגדרות");
+            bSettings.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, SettingsActivity.class)); }
+            });
+            TextView bEvents = ui.tonal("אירועים");
+            bEvents.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, ListActivity.class)); }
+            });
+            TextView bMenu = ui.tonal("תפריט");
+            bMenu.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { menu(); }
+            });
+            root.addView(ui.trio(bSettings, bEvents, bMenu),
+                    Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+
         // במקשים: חץ למעלה מהשורה הראשונה מגיע לפס הניווט, וחץ למטה חוזר ללוח
         month.setNextFocusUpId(monthBack.getId());
         for (View v : new View[]{yearBack, monthBack, title, monthFwd, yearFwd}) v.setNextFocusDownId(month.getId());
