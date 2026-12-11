@@ -123,7 +123,7 @@ final class Alarms {
     }
 
     static Times times(Context c) {
-        return new Times(Prefs.MORNING_MIN[Prefs.morning(c)], Prefs.EVENING_MIN[Prefs.evening(c)], Zmanim.city(Prefs.city(c)));
+        return new Times(Prefs.morningMin(c), Prefs.eveningMin(c), Zmanim.city(Prefs.city(c)));
     }
 
     // ---------- AlarmManager ----------

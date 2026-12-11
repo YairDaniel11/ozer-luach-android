@@ -184,13 +184,14 @@ final class MonthView extends View {
             }
             // התאריך (עברי, או לועזי במצב לועזי) - גופן מעט דק מהדגשה מלאה, עם צל כמו במקור
             int color = sel ? ui.calSelText : dayColor(d, col);
-            if (!in && !sel) color = Ui.mix(color, ui.calGrid, 0.35f);
+            // ימים מהחודש הקודם/הבא - באפור, כדי שיהיה ברור שהם לא מהחודש המוצג
+            if (!in && !sel) color = ui.calOutText;
             String big = greg ? String.valueOf(HebDate.toCalendar(d.rd).get(Calendar.DAY_OF_MONTH)) : HebDate.gematria(d.heb.day);
             if (ui.calShadow) paint.setShadowLayer(ui.dp(1), 0, ui.dp(1), 0xFF333333);
             paint.setColor(color);
             paint.setTypeface(DATE_FONT);
             paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTextSize(Math.min(ch * 0.50f, cw * 0.44f));
+            paint.setTextSize(Math.min(ch * 0.58f, cw * 0.54f));
             canvas.drawText(big, (left + right) / 2, top + ch * 0.66f, paint);
         }
         paint.setShadowLayer(0, 0, 0, 0);
@@ -207,7 +208,11 @@ final class MonthView extends View {
         switch (keyCode) {
             case KeyEvent.KEYCODE_DPAD_LEFT: move(1); return true;
             case KeyEvent.KEYCODE_DPAD_RIGHT: move(-1); return true;
-            case KeyEvent.KEYCODE_DPAD_UP: move(-7); return true;
+            case KeyEvent.KEYCODE_DPAD_UP:
+                // בשורה הראשונה - החץ עולה לפס הניווט (חודש/שנה); אחרת - שבוע אחורה
+                if (selected - first < 7) return super.onKeyDown(keyCode, event);
+                move(-7);
+                return true;
             case KeyEvent.KEYCODE_DPAD_DOWN: move(7); return true;
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:

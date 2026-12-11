@@ -11,8 +11,8 @@ import android.widget.TextView;
 import java.util.Calendar;
 
 /**
- * תצוגת יום: תאריך עברי ולועזי, חגים, פרשה, זמני היום לפי העיר, הדלקת נרות, דף יומי ורמב"ם.
- * מקשים: שמאל/4 - היום הבא... (RTL: שמאל = קדימה), ימין/6 - הקודם, ✱ - היום, # - בחירת עיר.
+ * תצוגת יום: תאריך עברי ולועזי, חגים, פרשה, אירועים, זמני היום לפי העיר, הדלקת נרות, דף יומי (בבלי וירושלמי) ומשנה יומית.
+ * מקשים: שמאל/4 - היום הבא... (RTL: שמאל = קדימה), ימין/6 - הקודם, ✱ - היום, 2 - אירוע חדש.
  */
 public class DayActivity extends Base {
     private long rd;
@@ -35,12 +35,15 @@ public class DayActivity extends Base {
         LinearLayout actions = ui.row();
         bar.addView(actions);
         root.addView(bar, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        action(actions, "›", new View.OnClickListener() {
-            @Override public void onClick(View v) { go(rd - 1); }
-        }).setContentDescription("היום הקודם");
-        action(actions, "‹", new View.OnClickListener() {
-            @Override public void onClick(View v) { go(rd + 1); }
-        }).setContentDescription("היום הבא");
+        // במכשיר מקשים עוברים בין ימים במקשי החצים - הכפתורים מיותרים
+        if (!Prefs.keypad(this)) {
+            action(actions, "›", new View.OnClickListener() {
+                @Override public void onClick(View v) { go(rd - 1); }
+            }).setContentDescription("היום הקודם");
+            action(actions, "‹", new View.OnClickListener() {
+                @Override public void onClick(View v) { go(rd + 1); }
+            }).setContentDescription("היום הבא");
+        }
         scroll = new ScrollView(this);
         body = ui.column();
         body.setPadding(0, 0, 0, ui.dp(12));
@@ -65,29 +68,38 @@ public class DayActivity extends Base {
         scroll.scrollTo(0, 0);
     }
 
-    /** האירועים של היום, וכפתור לאירוע חדש. */
-    void addExtra(LinearLayout body, final long rd) {
-        body.addView(ui.section("אירועים"));
+    /** האירועים של היום, וכפתור לאירוע חדש (מקבל מיקוד). */
+    private View addEvents(LinearLayout body, final long rd) {
         Rules.Settings s = Prefs.rules(this);
         boolean firstCard = true;
         for (final Event e : Store.get(this).all()) {
             if (Rules.occurrences(e, rd, rd, s).isEmpty()) continue;
-            // כרטיס עם פס בצבע הסימון; הראשון מודגש (כתום במקור)
+            // שורה מלבנית ברוחב מלא; הראשונה מודגשת (כתום במקור). שם האירוע גדול, השעה בשורה מתחת,
+            // וההערה מיד אחריו - עם קו מפריד
             LinearLayout c = ui.eventCard(firstCard);
             int fg = firstCard ? ui.onAccent : ui.onSurface;
-            c.addView(ui.text(Rules.label(e, rd), 15, fg, false));
-            c.addView(ui.text(e.dateText() + (e.note.length() > 0 ? " · " + e.note : ""), 12, Ui.mix(fg, firstCard ? ui.accent : ui.surfaceContainer, 0.25f), false));
+            c.addView(ui.text(Rules.label(e, rd), 19, fg, true));
+            int dim = Ui.mix(fg, firstCard ? ui.accent : ui.surface, 0.2f);
+            if (e.time >= 0) c.addView(ui.text(Event.timeText(e.time), 16, dim, false));
+            if (e.note.length() > 0) {
+                View line = new View(this);
+                line.setBackgroundColor(Ui.mix(fg, firstCard ? ui.accent : ui.surface, 0.55f));
+                LinearLayout.LayoutParams ll = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, ui.dp(1)));
+                ui.margins(ll, 0, 6, 0, 6);
+                c.addView(line, ll);
+                c.addView(ui.text(e.note, 16, dim, false));
+            }
             c.setFocusable(true);
             c.setClickable(true);
             c.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { EventActivity.open(DayActivity.this, e.id); }
             });
             LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            ui.margins(lp, 8, 3, 8, 3);
+            ui.margins(lp, 0, 2, 0, 2);
             body.addView(c, lp);
             firstCard = false;
         }
-        item(body, "+ אירוע חדש ביום הזה (2)", null, new View.OnClickListener() {
+        return item(body, "+ אירוע חדש ביום הזה", null, new View.OnClickListener() {
             @Override public void onClick(View v) { EventActivity.create(DayActivity.this, rd); }
         });
     }
@@ -99,21 +111,23 @@ public class DayActivity extends Base {
         subtitle.setText(DayInfo.greg(rd) + (rd == MainActivity.today() ? " · היום" : ""));
         Calendar cal = HebDate.toCalendar(rd);
 
+        // פרטי היום - שורה קצרה אחת, בלי כותרת
         StringBuilder sb = new StringBuilder();
-        for (String l : d.labels) sb.append(sb.length() > 0 ? "\n" : "").append(l);
-        if (d.omer > 0) sb.append(sb.length() > 0 ? "\n" : "").append("היום ").append(Holidays.omerText(d.omer));
+        for (String l : d.labels) sb.append(sb.length() > 0 ? " · " : "").append(l);
+        if (d.omer > 0) sb.append(sb.length() > 0 ? " · " : "").append("היום ").append(Holidays.omerText(d.omer));
         if (!d.shabbat) {
             String p = DayInfo.weekParasha(rd);
-            if (p != null) sb.append(sb.length() > 0 ? "\n" : "").append(Parasha.isPortion(p) ? "פרשת השבוע: " + p : "בשבת: " + p);
+            if (p != null) sb.append(sb.length() > 0 ? " · " : "").append(Parasha.isPortion(p) ? "פרשת השבוע: " + p : "בשבת: " + p);
         }
         if (sb.length() > 0) {
-            body.addView(ui.section("היום"));
-            body.addView(para(sb.toString()));
+            TextView t = ui.text(sb.toString(), 14, ui.onSurfaceVariant, false);
+            t.setPadding(ui.dp(20), ui.dp(6), ui.dp(20), ui.dp(2));
+            body.addView(t);
         }
 
-        addExtra(body, rd);
+        View add = addEvents(body, rd);
 
-        // זמני היום
+        // זמני היום (העיר - בהגדרות)
         final Zmanim.City city = Zmanim.city(Prefs.city(this));
         body.addView(ui.section("זמני היום - " + city.name));
         int[] z = Zmanim.of(cal, city);
@@ -135,21 +149,23 @@ public class DayActivity extends Base {
             note.setPadding(ui.dp(20), ui.dp(4), ui.dp(20), 0);
             body.addView(note);
         }
-        item(body, "עיר לזמני היום", city.name + " (לשינוי - לחיצה או #)", new View.OnClickListener() {
-            @Override public void onClick(View v) { chooseCity(); }
-        });
 
-        // לימוד יומי
+        // לימוד יומי: דף יומי בבלי, דף יומי ירושלמי, משנה יומית
         body.addView(ui.section("לימוד יומי"));
         StringBuilder learn = new StringBuilder();
         int[] daf = DafYomi.of(rd);
-        if (daf != null) learn.append("דף יומי: ").append(DafYomi.text(daf));
-        int rm = Prefs.rambam(this);
-        String[] one = RambamYomi.one(cal);
-        if (one != null && rm != 2) learn.append("\nרמב\"ם (פרק אחד): ").append(one[0]).append(' ').append(one[1]);
-        String[][] three = RambamYomi.three(cal);
-        if (three != null && rm != 1) learn.append("\nרמב\"ם (שלושה פרקים): ").append(RambamYomi.joinThree(three));
+        if (daf != null) learn.append("דף יומי בבלי: ").append(DafYomi.text(daf));
+        String yer = Limud.yerushalmi(rd);
+        if (yer != null) learn.append(learn.length() > 0 ? "\n" : "").append("דף יומי ירושלמי: ").append(yer);
+        String mishna = Limud.mishnaYomit(rd);
+        if (mishna != null) learn.append(learn.length() > 0 ? "\n" : "").append("משנה יומית: ").append(mishna);
         body.addView(para(learn.toString().trim()));
+
+        // כניסה ליום: המיקוד על "אירוע חדש"
+        add.requestFocus();
+        scroll.post(new Runnable() {
+            @Override public void run() { scroll.scrollTo(0, 0); }
+        });
     }
 
     private TextView para(String s) {
@@ -168,15 +184,6 @@ public class DayActivity extends Base {
         return r;
     }
 
-    private void chooseCity() {
-        ui.pick("עיר לזמני היום", Zmanim.cityNames(), new Ui.OnChoose() {
-            @Override public void onChoose(int i) {
-                Prefs.setCity(DayActivity.this, i);
-                build();
-            }
-        });
-    }
-
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
         switch (keyCode) {
             case KeyEvent.KEYCODE_DPAD_LEFT:
@@ -189,9 +196,6 @@ public class DayActivity extends Base {
                 return true;
             case KeyEvent.KEYCODE_STAR:
                 go(MainActivity.today());
-                return true;
-            case KeyEvent.KEYCODE_POUND:
-                chooseCity();
                 return true;
             case KeyEvent.KEYCODE_2:
                 EventActivity.create(this, rd);

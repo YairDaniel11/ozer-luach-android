@@ -44,19 +44,19 @@ public class EventActivity extends Base {
         sv.addView(form);
         root.addView(sv, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-        title = field("שם האירוע (למשל: אבא ז\"ל, יוסי, חתונה)", e.title, false);
-        note = field("הערה (לא חובה)", e.note, true);
+        title = field("שם האירוע", e.title, false, 23);
+        note = field("הערה", e.note, true, 17);
         build();
         title.requestFocus();
     }
 
-    private EditText field(String hint, String value, boolean multi) {
+    private EditText field(String hint, String value, boolean multi, float sp) {
         EditText t = new EditText(this);
         t.setHint(hint);
         t.setText(value);
         t.setTextColor(ui.onSurface);
         t.setHintTextColor(ui.onSurfaceVariant);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17 * ui.scale);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * ui.scale);
         if (multi) {
             t.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
             t.setMinLines(2);
@@ -66,58 +66,28 @@ public class EventActivity extends Base {
         return t;
     }
 
-    private void addField(EditText t) {
+    private void addField(EditText t, float top) {
         if (t.getParent() != null) ((ViewGroup) t.getParent()).removeView(t);
         LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        ui.margins(p, 16, 4, 16, 4);
+        ui.margins(p, 16, top, 16, 4);
         form.addView(t, p);
     }
 
     /** בונה את הטופס מחדש (אחרי כל בחירה); שדות הכתיבה נשמרים. */
     private void build() {
         form.removeAllViews();
-        addField(title);
-        item(form, "סוג", Event.KIND_NAMES[e.kind], new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                ui.choose("סוג", Event.KIND_NAMES, e.kind, new Ui.OnChoose() {
-                    @Override public void onChoose(int i) {
-                        e.kind = i;
-                        // יום זיכרון/הולדת - כמעט תמיד שנתי עברי
-                        if (i != Event.GENERAL && e.type == Event.ONCE) e.type = Event.HEB_YEARLY;
-                        rebuild();
-                    }
-                });
-            }
-        });
-        item(form, "חזרה", Event.TYPE_NAMES[e.type], new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                ui.choose("חזרה", Event.TYPE_NAMES, e.type, new Ui.OnChoose() {
-                    @Override public void onChoose(int i) {
-                        e.type = i;
-                        rebuild();
-                    }
-                });
-            }
+        // שם האירוע - גדול ולא צמוד לפס העליון; ההערה מיד מתחתיו
+        addField(title, 18);
+        addField(note, 2);
+        String more = Event.KIND_NAMES[e.kind] + " · " + Event.TYPE_NAMES[e.type] + " · " + (e.time < 0 ? "כל היום" : Event.timeText(e.time));
+        item(form, "סוג, חזרה ושעה", more, new View.OnClickListener() {
+            @Override public void onClick(View v) { options(); }
         });
         String date = e.dateText();
         if (e.type != Event.ONCE) date += "\nמתחיל מ: " + DayInfo.greg(e.baseRd) + " - " + HebDate.of(HebDate.toCalendar(e.baseRd));
         if (e.afterSunset) date += "\n(אחרי השקיעה - התאריך העברי הוא של היום שאחרי)";
         item(form, "תאריך", date, new View.OnClickListener() {
             @Override public void onClick(View v) { chooseDate(); }
-        });
-        item(form, "שעה", e.time < 0 ? "כל היום" : Event.timeText(e.time), new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                ui.input("שעה (למשל 18:30; ריק = כל היום)", e.time < 0 ? "" : Event.timeText(e.time), new Ui.OnText() {
-                    @Override public void onText(String s) {
-                        int t = Event.parseTime(s);
-                        if (t == -2) ui.message("שעה", "לא הבנתי את השעה \"" + s + "\". כותבים למשל 7:30 או 18:00.");
-                        else {
-                            e.time = t;
-                            rebuild();
-                        }
-                    }
-                });
-            }
         });
         form.addView(ui.section("התראות"));
         for (int i = 0; i < Event.REMIND_NAMES.length; i++) {
@@ -130,7 +100,6 @@ public class EventActivity extends Base {
                 }
             });
         }
-        addField(note);
         long next = Rules.next(e, MainActivity.today(), Prefs.rules(this));
         TextView nx = ui.text(next < 0 ? "אין מופע בשלוש השנים הקרובות" : "המופע הקרוב: " + DayInfo.of(next).title() + " · " + DayInfo.greg(next),
                 14, ui.onSurfaceVariant, false);
@@ -164,90 +133,95 @@ public class EventActivity extends Base {
         if (idx >= 0 && idx < form.getChildCount()) form.getChildAt(idx).requestFocus();
     }
 
-    // ---------- תאריך ----------
+    // ---------- תפריט קטן: סוג, חזרה, שעה ----------
 
-    private void chooseDate() {
-        ui.choose("תאריך", new String[]{"לפי תאריך עברי", "לפי תאריך לועזי"}, e.hebrew() || e.kind != Event.GENERAL ? 0 : 1,
-                new Ui.OnChoose() {
+    /** אחרי בחירה/ביטול בתפריט המשנה - חוזרים לתפריט הקטן. */
+    private void backToOptions() {
+        rebuild();
+        options();
+    }
+
+    private void options() {
+        final android.app.Dialog[] dlg = new android.app.Dialog[1];
+        LinearLayout inner = ui.column();
+        item(inner, "סוג", Event.KIND_NAMES[e.kind], new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg[0].dismiss();
+                android.app.Dialog c = ui.choose("סוג", Event.KIND_NAMES, e.kind, new Ui.OnChoose() {
                     @Override public void onChoose(int i) {
-                        if (i == 0) hebMonth();
-                        else gregDate();
+                        e.kind = i;
+                        // יום זיכרון/הולדת - כמעט תמיד שנתי עברי
+                        if (i != Event.GENERAL && e.type == Event.ONCE) e.type = Event.HEB_YEARLY;
+                        backToOptions();
                     }
                 });
-    }
-
-    private void hebMonth() {
-        final String[] names = new String[14];
-        for (int m = 1; m <= 14; m++) {
-            names[m - 1] = Event.HEB_MONTH_NAMES[m] + (m == 6 ? " (בשנה מעוברת - לפי ההגדרות)" : "");
-        }
-        ui.choose("חודש עברי", names, e.hm - 1, new Ui.OnChoose() {
-            @Override public void onChoose(int i) { hebDay(i + 1); }
-        });
-    }
-
-    private void hebDay(final int hm) {
-        String[] days = new String[30];
-        for (int d = 1; d <= 30; d++) days[d - 1] = HebDate.gematria(d);
-        ui.choose("יום ב" + Event.HEB_MONTH_NAMES[hm], days, Math.min(e.hd, 30) - 1, new Ui.OnChoose() {
-            @Override public void onChoose(int i) { hebYear(hm, i + 1); }
-        });
-    }
-
-    private void hebYear(final int hm, final int hd) {
-        int cur = HebDate.yearOf(MainActivity.today());
-        boolean recurring = e.type != Event.ONCE;
-        String t = recurring ? "שנה (לא חובה; למשל תשמ\"ה - לחישוב גיל/שנים)" : "שנה (למשל " + HebDate.gematria(cur % 1000) + ")";
-        ui.input(t, recurring ? "" : HebDate.gematria(cur % 1000), new Ui.OnText() {
-            @Override public void onText(String s) {
-                int y = s.trim().length() == 0 ? 0 : Jump.hebYear(s);
-                if (s.trim().length() > 0 && y == 0) {
-                    ui.message("שנה", "לא הבנתי את השנה \"" + s + "\". כותבים למשל תשפ\"ז או 5787.");
-                    return;
-                }
-                long today = MainActivity.today();
-                if (y == 0) {
-                    // בלי שנה: המופע בשנה הנוכחית (גם אם עבר - אז הבא יהיה בשנה הבאה)
-                    y = HebDate.yearOf(today);
-                }
-                int[] ms = Rules.months(hm, y, Prefs.ADAR_I);
-                int m = ms[0];
-                int len = HebDate.daysInMonth(y, m);
-                long rd = HebDate.rdOf(y, m, Math.min(hd, len));
-                e.baseRd = rd;
-                e.hm = hm;
-                e.hd = hd;
-                e.afterSunset = false;
-                if (!e.hebrew() && e.type != Event.ONCE) {
-                    // שנתי/חודשי לועזי שנבחר לפי תאריך עברי - נשאר לועזי לפי היום הזה
-                    e.setBase(rd);
-                }
-                rebuild();
+                c.setOnCancelListener(reopen);
             }
         });
+        item(inner, "חזרה", Event.TYPE_NAMES[e.type], new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg[0].dismiss();
+                android.app.Dialog c = ui.choose("חזרה", Event.TYPE_NAMES, e.type, new Ui.OnChoose() {
+                    @Override public void onChoose(int i) {
+                        e.type = i;
+                        backToOptions();
+                    }
+                });
+                c.setOnCancelListener(reopen);
+            }
+        });
+        item(inner, "שעה", e.time < 0 ? "כל היום" : Event.timeText(e.time), new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg[0].dismiss();
+                android.app.Dialog c = ui.timePicker("שעה", e.time, "כל היום", new Ui.OnTime() {
+                    @Override public void on(int minutes) {
+                        e.time = minutes;
+                        backToOptions();
+                    }
+                }, new Runnable() {
+                    @Override public void run() {
+                        e.time = -1;
+                        backToOptions();
+                    }
+                });
+                c.setOnCancelListener(reopen);
+            }
+        });
+        dlg[0] = ui.sheet("סוג, חזרה ושעה", inner);
     }
 
-    private void gregDate() {
-        ui.input("תאריך לועזי (למשל 12.3.1985)", DayInfo.greg(e.baseRd), new Ui.OnText() {
-            @Override public void onText(String s) {
-                int[] g = DateTalk.gregorian(s);
-                long today = MainActivity.today();
-                long rd = g == null ? -1 : DateTalk.gregRd(g, today, HebDate.toCalendar(today).get(java.util.Calendar.YEAR));
-                if (rd < 0) {
-                    ui.message("תאריך", "לא הבנתי את התאריך \"" + s + "\". כותבים למשל 12.3.1985.");
+    private final android.content.DialogInterface.OnCancelListener reopen = new android.content.DialogInterface.OnCancelListener() {
+        @Override public void onCancel(android.content.DialogInterface d) { backToOptions(); }
+    };
+
+    // ---------- תאריך ----------
+
+    /** גלגל תאריך: יום, חודש ושנה, עברי או לועזי (מתחילים בעברי באירוע עברי, אחרת בלועזי). */
+    private void chooseDate() {
+        boolean greg = !(e.hebrew() || e.kind != Event.GENERAL);
+        ui.datePicker("תאריך", e.baseRd, greg, new Ui.OnDate() {
+            @Override public void on(final long rd, boolean gregPicked) {
+                if (!gregPicked) {
+                    HebDate h = HebDate.of(HebDate.toCalendar(rd));
+                    e.baseRd = rd;
+                    e.hm = Event.eventMonth(h.year, h.month);
+                    e.hd = h.day;
+                    e.afterSunset = false;
+                    // שנתי/חודשי לועזי שנבחר לפי תאריך עברי - נשאר לועזי לפי היום הזה
+                    if (!e.hebrew() && e.type != Event.ONCE) e.setBase(rd);
+                    rebuild();
                     return;
                 }
-                final long day = rd;
-                e.setBase(day);
+                e.setBase(rd);
                 e.afterSunset = false;
                 if (e.hebrew() || e.kind != Event.GENERAL) {
                     ui.confirm("אחרי השקיעה?",
                             "היום העברי מתחיל בשקיעה. אם האירוע (לידה, פטירה וכו') היה אחרי השקיעה, התאריך העברי הוא של היום שאחרי: "
-                                    + HebDate.of(HebDate.toCalendar(day + 1)) + " במקום " + HebDate.of(HebDate.toCalendar(day))
+                                    + HebDate.of(HebDate.toCalendar(rd + 1)) + " במקום " + HebDate.of(HebDate.toCalendar(rd))
                                     + ".\nההכרעה איך לנהוג - שלך.",
                             "אחרי השקיעה", "לפני השקיעה / לא ידוע", new Runnable() {
                                 @Override public void run() {
-                                    e.setBase(day + 1);
+                                    e.setBase(rd + 1);
                                     e.afterSunset = true;
                                     rebuild();
                                 }

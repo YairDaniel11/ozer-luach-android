@@ -14,12 +14,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - אייקון: וקטור ב-`res/drawable` (נהפך ל-PNG בבנייה מתחת ל-API 21) + adaptive ב-`drawable-anydpi-v26`.
 
 ## קוד משותף (מועתק, לא ספרייה)
-מועתקים מהעוזר, commit 9f4977b, עם הערה בראש הקובץ: `Ui`, `Files` (בלי ZIM), `Updater` (מול ה-Releases של המאגר הזה), `HebDate`, `Holidays`, `Parasha`, `Zmanim`, `SunTimes`, `DafYomi`, `RambamYomi`, `DateTalk` (+`HebNum`; `gematria` הועבר לתוכו מ-Tehillim), והבדיקות שלהם. **מקור האמת הוא העוזר**: תיקון באחד מחייב בדיקה בעוזר ובשאר האפליקציות הנלוות.
+מועתקים מהעוזר, commit 9f4977b, עם הערה בראש הקובץ: `Ui`, `Files` (בלי ZIM), `Updater` (מול ה-Releases של המאגר הזה), `HebDate`, `Holidays`, `Parasha`, `Zmanim`, `SunTimes`, `DafYomi`, `DateTalk` (+`HebNum`; `gematria` הועבר לתוכו מ-Tehillim), והבדיקות שלהם. **מקור האמת הוא העוזר**: תיקון באחד מחייב בדיקה בעוזר ובשאר האפליקציות הנלוות.
 
 ## ארכיטקטורה
 - `Base` - בסיס לכל Activity: ערכת צבע, שורש RTL, `setFitsSystemWindows` ב-SDK 35+, פס עליון, ויצירה מחדש כשהמראה משתנה (`themeGen`).
 - `MainActivity` - חודש (`MonthView`, מצויר ב-Canvas: 7 עמודות מימין לשמאל, ראשון בימין) + פרטי היום הנבחר. מצב עברי/לועזי (`Prefs.gregMode`). מקשים: חצים יום/שבוע (ב-RTL שמאל = קדימה), אישור/5 פתיחת יום, 1/3 חודש, 7/9 שנה, ✱ היום, # עברי/לועזי, 0 קפיצה לתאריך (`Jump` על בסיס `DateTalk`), תפריט.
-- `DayActivity` - יום: `DayInfo` (חגים, חול המועד, ערבי חג, צומות, ראש חודש, עומר, פרשה), זמני היום לפי עיר, הדלקת נרות/צאת, דף יומי, רמב"ם. מקשים: שמאל/4 הבא, ימין/6 הקודם, ✱ היום, # עיר.
+- `DayActivity` - יום: `DayInfo` (חגים, חול המועד, ערבי חג, צומות, ראש חודש, עומר, פרשה), זמני היום לפי העיר שבהגדרות, הדלקת נרות/צאת, דף יומי בבלי וירושלמי, משנה יומית. בכניסה המיקוד על "אירוע חדש". מקשים: שמאל/4 הבא, ימין/6 הקודם, ✱ היום, 2 אירוע חדש. במכשיר מקשים (`Prefs.keypad`) אין כפתורי ›‹.
+- `Limud` (טהור, `LimudTest`) - דף יומי ירושלמי (וילנה) ומשנה יומית, לפי hebcal-learning; מוצגים ב-`DayActivity` מתחת לזמני היום. הרמב"ם היומי הוסר (לבקשת המשתמש).
 - `DayInfo` - פונקציות טהורות מעל `Holidays`/`Parasha` (נבדקו מול hebcal בעוזר); `DayInfoTest`.
 - `SettingsActivity` - שורות בחירה (`ui.choose`/`ui.pick`), נבנה מחדש אחרי כל שינוי.
 - אירועים: `Event` (מודל; קודי `type` = מספרי `_recurrence` של HebQin; `hm` 1-12 קבוע, 6 = אדר סתם, 13/14 = אדר א'/ב'), `Rules` (מופעים, טהור; כללי אדר/יום ל' מ-`Prefs.rules`), `Store` (SQLite + מטמון; `Store.changed` = תזכורות + וידג'ט + גיבוי אוטומטי), `EventActivity` (עורך), `ListActivity`.
@@ -30,6 +31,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `Root` - רשות: su -> גיבוי `/data/data/com.sec.jewishcalendar` ל-`Ozer/originals/`, ורק אם הצליח `pm disable-user`; `pm enable` להחזרה.
 
 ## כללי ממשק (קבועים, מהמשתמש)
+- **אין הקלדה חופשית של שעה/תאריך:** גלגלים (`Ui.timePicker`, `Ui.datePicker`) - חץ למעלה/למטה מגלגל, # מחליף עברי/לועזי, אישור = בוצע. שעות התזכורת (`Prefs.morningMin/eveningMin`) חופשיות.
+- במסך החודש חץ למעלה מהשורה הראשונה מגיע לחיצי החודש/שנה (`Arrow`), ומשם חץ למטה חוזר.
+- ימים מחוץ לחודש המוצג - באפור (`Ui.calOutText`).
 - **אישור/המשך/שמירה - תמיד בצד שמאל. ביטול/חזרה - תמיד בצד ימין.**
 - **בכל מסכי האישור הכפתורים מתחלקים שווה בשווה על כל רוחב החלון** - גם כפתור יחיד (סגירה/ביטול/חזרה) נמתח על כל הרוחב.
 - הכול דרך `Ui`: `pair(ok, cancel)` (חצי-חצי), `trio(ok, middle, cancel)` (שליש-שליש, למשל מחיקה באמצע בעורך), `single(b)`. השורה RTL, לכן הכפתור שנוסף ראשון מופיע מימין. אסור לבנות שורת כפתורים ידנית. רשימות בחירה (`choose`/`pick`) מסתיימות בכפתור "חזרה". כאן `Ui` שונה מהעוזר.

@@ -34,7 +34,7 @@ final class Ui {
 
     // ---------- ערכות צבע ----------
 
-    static final String[] PALETTE_NAMES = {"ענבר", "טורקיז", "כחול", "סגול", "ירוק", "אפור", "מקורי (הלוח העברי)"};
+    static final String[] PALETTE_NAMES = {"ענבר", "טורקיז", "כחול", "סגול", "ירוק", "אפור", "מקורי (שיאומי S1+)"};
     static final int[] PALETTE_SEEDS = {0xFF9A4A16, 0xFF006A60, 0xFF2F5DA8, 0xFF6750A4, 0xFF3B6D11, 0xFF5F5E5A, 0xFF8F8F8F};
     /** הערכה "מקורי": הגוונים של הלוח העברי הישן (HebQin) - רקע שחור, משבצות אפורות, כתום להדגשה. תמיד כהה. */
     static final int ORIGINAL = 6;
@@ -47,6 +47,8 @@ final class Ui {
     /** צבעי הלוח (חודש/יום/אירועים): משבצת, ניווט, נבחר, היום, סוגי ימים, סימון אירוע, הדגשה. */
     final int calGrid, calLine, calCell, calText, calNav, calNavText, calSel, calSelText, calToday;
     final int daySat, dayFri, dayHoliday, dayRoshChodesh, eventMark, accent, onAccent;
+    /** צבע התאריך בימים שאינם מהחודש המוצג (אפור). */
+    final int calOutText;
     /** צל לטקסט במשבצות (כמו במקור). */
     final boolean calShadow;
     private final Context ctx;
@@ -138,6 +140,7 @@ final class Ui {
             onAccent = onPrimaryContainer;
             calShadow = false;
         }
+        calOutText = p == ORIGINAL ? mix(calCell, black, 0.45f) : mix(calText, calCell, 0.55f);
     }
 
     /** גופן התאריכים: מעט דק מהדגשה מלאה (medium מאנדרואיד 5; לפני כן - רגיל). */
@@ -746,6 +749,277 @@ final class Ui {
         // במקשים: המיקוד מתחיל ברשימה (חץ למעלה = הסינון); במגע - אפשר להקליד מיד
         View first = list.getChildCount() > 0 && list.getChildAt(0).isFocusable() ? list.getChildAt(0) : filter;
         first.requestFocus();
+        return d;
+    }
+
+    // ---------- גלגלי בחירה (שעה ותאריך): בלי הקלדה ----------
+
+    interface OnTime {
+        void on(int minutes);
+    }
+
+    interface OnDate {
+        void on(long rd, boolean greg);
+    }
+
+    /**
+     * גלגל מספרים: + למעלה, הערך באמצע, - למטה. במקשים: חץ למעלה/למטה על הערך מגלגל (ולחיצה ממושכת חוזרת),
+     * שמאלה/ימינה עוברים בין הגלגלים, אישור = בוצע.
+     */
+    final class Wheel {
+        final LinearLayout box = column();
+        final TextView value;
+        int min, max, val;
+        String[] labels;
+        Runnable change, confirm, toggle;
+
+        Wheel() {
+            TextView plus = tonal("+");
+            plus.setFocusable(false);
+            plus.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { step(1); }
+            });
+            TextView minus = tonal("\u2212");
+            minus.setFocusable(false);
+            minus.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { step(-1); }
+            });
+            value = new TextView(ctx) {
+                @Override public boolean onKeyDown(int k, android.view.KeyEvent e) {
+                    if (k == android.view.KeyEvent.KEYCODE_DPAD_UP) { step(1); return true; }
+                    if (k == android.view.KeyEvent.KEYCODE_DPAD_DOWN) { step(-1); return true; }
+                    if (k == android.view.KeyEvent.KEYCODE_POUND && toggle != null) { toggle.run(); return true; }
+                    if ((k == android.view.KeyEvent.KEYCODE_DPAD_CENTER || k == android.view.KeyEvent.KEYCODE_ENTER) && confirm != null) {
+                        confirm.run();
+                        return true;
+                    }
+                    return super.onKeyDown(k, e);
+                }
+            };
+            value.setTextColor(onSurface);
+            value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22 * scale);
+            value.setTypeface(Typeface.DEFAULT_BOLD);
+            value.setGravity(Gravity.CENTER);
+            value.setSingleLine(true);
+            value.setFocusable(true);
+            value.setMinHeight(dp(52));
+            value.setBackgroundDrawable(states(surfaceContainer, onSurface, 4));
+            LinearLayout.LayoutParams lv = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lv.setMargins(0, dp(4), 0, dp(4));
+            box.addView(plus, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            box.addView(value, lv);
+            box.addView(minus, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+
+        void set(int min, int max, int v, String[] labels) {
+            this.min = min;
+            this.max = max;
+            this.labels = labels;
+            val = Math.max(min, Math.min(max, v));
+            show();
+        }
+
+        void show() {
+            value.setText(labels != null ? labels[val - min] : String.valueOf(val));
+        }
+
+        void step(int d) {
+            val += d;
+            if (val > max) val = min;
+            if (val < min) val = max;
+            show();
+            if (change != null) change.run();
+        }
+    }
+
+    private static String two(int n) {
+        return n < 10 ? "0" + n : String.valueOf(n);
+    }
+
+    /**
+     * בחירת שעה בגלילה בין שעות ודקות. אישור משמאל, ביטול מימין; middleLabel (אם יש) - כפתור באמצע
+     * (למשל "כל היום"). minutes < 0 - מתחילים מ-8:00.
+     */
+    Dialog timePicker(String title, int minutes, String middleLabel, final OnTime cb, final Runnable middle) {
+        if (minutes < 0) minutes = 480;
+        LinearLayout inner = column();
+        final Wheel h = new Wheel(), m = new Wheel();
+        String[] hl = new String[24], ml = new String[60];
+        for (int i = 0; i < 24; i++) hl[i] = two(i);
+        for (int i = 0; i < 60; i++) ml[i] = two(i);
+        h.set(0, 23, minutes / 60, hl);
+        m.set(0, 59, minutes % 60, ml);
+        LinearLayout row = row();
+        if (Build.VERSION.SDK_INT >= 17) row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        row.setPadding(dp(16), 0, dp(16), 0);
+        row.addView(h.box, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView colon = text(":", 26, onSurface, true);
+        colon.setPadding(dp(8), 0, dp(8), 0);
+        row.addView(colon);
+        row.addView(m.box, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        inner.addView(row);
+        TextView hint = text("חצים למעלה/למטה - גלילה · אישור - בוצע", 12, onSurfaceVariant, false);
+        hint.setGravity(Gravity.CENTER);
+        hint.setPadding(dp(8), dp(8), dp(8), dp(4));
+        inner.addView(hint);
+        final Dialog d = base(title, inner);
+        TextView ok = filled("בוצע");
+        TextView cancel = tonal("ביטול");
+        final Runnable done = new Runnable() {
+            @Override public void run() {
+                d.dismiss();
+                cb.on(h.val * 60 + m.val);
+            }
+        };
+        h.confirm = done;
+        m.confirm = done;
+        ok.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { done.run(); }
+        });
+        cancel.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.cancel(); }
+        });
+        if (middleLabel != null) {
+            TextView mid = tonal(middleLabel);
+            mid.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    d.dismiss();
+                    if (middle != null) middle.run();
+                }
+            });
+            inner.addView(trio(ok, mid, cancel));
+        } else {
+            inner.addView(pair(ok, cancel));
+        }
+        d.show();
+        h.value.requestFocus();
+        return d;
+    }
+
+    private static String[] numberLabels(int from, int to, boolean gematria) {
+        String[] a = new String[to - from + 1];
+        for (int i = 0; i < a.length; i++) a[i] = gematria ? HebDate.gematria(from + i) : String.valueOf(from + i);
+        return a;
+    }
+
+    /**
+     * בחירת תאריך בגלילה: יום, חודש ושנה, בעברי או בלועזי (כפתור באמצע מחליף; # במקשים).
+     * בתחתית מוצג אותו תאריך בלוח השני.
+     */
+    Dialog datePicker(String title, long rd0, boolean greg0, final OnDate cb) {
+        final boolean[] greg = {greg0};
+        final long[] rd = {rd0};
+        final Wheel day = new Wheel(), mon = new Wheel(), yr = new Wheel();
+        final String[] gregMonths = MainActivity.GREG_MONTHS;
+        final String[] hebYears = numberLabels(5600, 5999, false);
+        for (int i = 0; i < hebYears.length; i++) hebYears[i] = HebDate.gematria((5600 + i) % 1000);
+        final String[] hebDays = numberLabels(1, 30, true);
+        LinearLayout inner = column();
+        LinearLayout row = row();
+        if (Build.VERSION.SDK_INT >= 17) row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        row.setPadding(dp(8), 0, dp(8), 0);
+        LinearLayout.LayoutParams a = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        a.setMargins(dp(3), 0, dp(3), 0);
+        LinearLayout.LayoutParams b = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.5f);
+        b.setMargins(dp(3), 0, dp(3), 0);
+        row.addView(day.box, a);
+        row.addView(mon.box, b);
+        row.addView(yr.box, b);
+        inner.addView(row);
+        final TextView other = text("", 14, onSurfaceVariant, false);
+        other.setGravity(Gravity.CENTER);
+        other.setPadding(dp(8), dp(8), dp(8), dp(2));
+        inner.addView(other);
+        TextView hint = text("חצים למעלה/למטה - גלילה · # עברי/לועזי · אישור - בוצע", 12, onSurfaceVariant, false);
+        hint.setGravity(Gravity.CENTER);
+        hint.setPadding(dp(8), 0, dp(8), dp(4));
+        inner.addView(hint);
+        final Dialog d = base(title, inner);
+        final TextView ok = filled("בוצע");
+        final TextView cancel = tonal("ביטול");
+        final TextView mode = tonal(greg0 ? "עברי" : "לועזי");
+        final int[] hebY = {0};
+
+        // טוען את הגלגלים מהתאריך הנוכחי
+        final Runnable load = new Runnable() {
+            @Override public void run() {
+                java.util.Calendar c = HebDate.toCalendar(rd[0]);
+                if (greg[0]) {
+                    int y = c.get(java.util.Calendar.YEAR), mo = c.get(java.util.Calendar.MONTH) + 1;
+                    yr.set(1900, 2100, y, null);
+                    mon.set(1, 12, mo, gregMonths);
+                    day.set(1, c.getActualMaximum(java.util.Calendar.DAY_OF_MONTH), c.get(java.util.Calendar.DAY_OF_MONTH), null);
+                    other.setText(HebDate.of(c).toString());
+                } else {
+                    HebDate h = HebDate.of(c);
+                    hebY[0] = h.year;
+                    int n = HebDate.isLeap(h.year) ? 13 : 12;
+                    String[] names = new String[n];
+                    for (int i = 1; i <= n; i++) names[i - 1] = HebDate.monthName(h.year, i);
+                    yr.set(5600, 5999, h.year, hebYears);
+                    mon.set(1, n, h.month, names);
+                    int len = HebDate.daysInMonth(h.year, h.month);
+                    String[] dl = new String[len];
+                    System.arraycopy(hebDays, 0, dl, 0, len);
+                    day.set(1, len, h.day, dl);
+                    other.setText(c.get(java.util.Calendar.DAY_OF_MONTH) + "." + (c.get(java.util.Calendar.MONTH) + 1) + "." + c.get(java.util.Calendar.YEAR));
+                }
+            }
+        };
+        // אחרי שינוי בגלגל: מחשב תאריך חדש (עם חיתוך יום/חודש) וטוען מחדש
+        final Wheel[] changed = new Wheel[1];
+        Runnable onChange = new Runnable() {
+            @Override public void run() {
+                if (greg[0]) {
+                    int y = yr.val, mo = mon.val;
+                    int len = new java.util.GregorianCalendar(y, mo - 1, 1).getActualMaximum(java.util.Calendar.DAY_OF_MONTH);
+                    rd[0] = HebDate.fixedFromGregorian(y, mo, Math.min(day.val, len));
+                } else {
+                    int y = yr.val, mo = mon.val;
+                    if (y != hebY[0]) {
+                        // שנה אחרת: נשארים באותו חודש לפי שמו (אדר א'/ב' <-> אדר)
+                        int em = Event.eventMonth(hebY[0], mo);
+                        mo = Rules.months(em, y, Prefs.ADAR_I)[0];
+                    }
+                    mo = Math.min(mo, HebDate.isLeap(y) ? 13 : 12);
+                    rd[0] = HebDate.rdOf(y, mo, Math.min(day.val, HebDate.daysInMonth(y, mo)));
+                }
+                load.run();
+            }
+        };
+        day.change = onChange;
+        mon.change = onChange;
+        yr.change = onChange;
+        final Runnable toggle = new Runnable() {
+            @Override public void run() {
+                greg[0] = !greg[0];
+                mode.setText(greg[0] ? "עברי" : "לועזי");
+                load.run();
+            }
+        };
+        final Runnable done = new Runnable() {
+            @Override public void run() {
+                d.dismiss();
+                cb.on(rd[0], greg[0]);
+            }
+        };
+        for (Wheel w : new Wheel[]{day, mon, yr}) {
+            w.toggle = toggle;
+            w.confirm = done;
+        }
+        load.run();
+        ok.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { done.run(); }
+        });
+        cancel.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.cancel(); }
+        });
+        mode.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { toggle.run(); }
+        });
+        inner.addView(trio(ok, mode, cancel));
+        d.show();
+        day.value.requestFocus();
         return d;
     }
 

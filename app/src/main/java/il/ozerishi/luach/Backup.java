@@ -22,7 +22,7 @@ final class Backup {
 
     /** הגדרות שנכנסות לגיבוי (כולן int/boolean). מצב המכשיר (בדיקת עדכון, תזכורת אחרונה, לוח מערכת) - לא. */
     static final String[] INT_KEYS = {"palette", "mode", "size", "city", "candles", "adar_yahrzeit", "adar_other", "day30",
-            "morning", "evening", "rambam"};
+            "morning", "evening", "morning_min", "evening_min", "device"};
     static final String[] BOOL_KEYS = {"greg_mode", "auto_update", "auto_backup"};
 
     static final class Data {

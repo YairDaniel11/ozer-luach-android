@@ -19,13 +19,11 @@ final class Prefs {
     static final String[] DAY30_NAMES = {"כ\"ט באותו חודש", "א' בחודש שאחריו", "בשני הימים"};
     static final int D30_29 = 0, D30_NEXT = 1, D30_BOTH = 2;
 
-    static final String[] MORNING_NAMES = {"6:00", "7:00", "8:00", "9:00", "10:00"};
-    static final int[] MORNING_MIN = {360, 420, 480, 540, 600};
-    /** תזכורת "ערב קודם": שעה לפני השקיעה (לפי העיר), או שעה קבועה. */
-    static final String[] EVENING_NAMES = {"שעה לפני השקיעה", "16:00", "17:00", "18:00", "19:00", "20:00"};
-    static final int[] EVENING_MIN = {-60, 960, 1020, 1080, 1140, 1200};
-
-    static final String[] RAMBAM_NAMES = {"פרק אחד ושלושה פרקים", "פרק אחד ליום", "שלושה פרקים ליום"};
+    /** ברירות מחדל ומיגרציה מהגרסאות הישנות (שמרו אינדקס ברשימה קבועה). */
+    private static final int[] OLD_MORNING_MIN = {360, 420, 480, 540, 600};
+    private static final int[] OLD_EVENING_MIN = {-60, 960, 1020, 1080, 1140, 1200};
+    /** ערך התזכורת בערב שלפני: מינוס = כך וכך דקות לפני השקיעה בעיר. */
+    static final int EVENING_BEFORE_SUNSET = -60;
     static final String[] START_NAMES = {"לוח עברי (חודש עברי)", "לוח לועזי (חודש לועזי)"};
 
     private static SharedPreferences sp(Context c) {
@@ -74,14 +72,41 @@ final class Prefs {
         return new Rules.Settings(adarYahrzeit(c), adarOther(c), day30(c));
     }
 
-    static int morning(Context c) { return clamp(sp(c).getInt("morning", 2), MORNING_MIN.length); }
-    static void setMorning(Context c, int v) { sp(c).edit().putInt("morning", v).apply(); }
+    /** שעת תזכורת הבוקר, בדקות מחצות (בחירה חופשית; מפתח חדש "morning_min"). */
+    static int morningMin(Context c) {
+        SharedPreferences p = sp(c);
+        if (p.contains("morning_min")) return Math.max(0, Math.min(1439, p.getInt("morning_min", 480)));
+        return OLD_MORNING_MIN[clamp(p.getInt("morning", 2), OLD_MORNING_MIN.length)];
+    }
+    static void setMorningMin(Context c, int v) { sp(c).edit().putInt("morning_min", v).apply(); }
 
-    static int evening(Context c) { return clamp(sp(c).getInt("evening", 0), EVENING_MIN.length); }
-    static void setEvening(Context c, int v) { sp(c).edit().putInt("evening", v).apply(); }
+    /** שעת תזכורת הערב שלפני: דקות מחצות, או EVENING_BEFORE_SUNSET. */
+    static int eveningMin(Context c) {
+        SharedPreferences p = sp(c);
+        if (p.contains("evening_min")) {
+            int v = p.getInt("evening_min", EVENING_BEFORE_SUNSET);
+            return v < 0 ? EVENING_BEFORE_SUNSET : Math.min(1439, v);
+        }
+        return OLD_EVENING_MIN[clamp(p.getInt("evening", 0), OLD_EVENING_MIN.length)];
+    }
+    static void setEveningMin(Context c, int v) { sp(c).edit().putInt("evening_min", v).apply(); }
 
-    static int rambam(Context c) { return clamp(sp(c).getInt("rambam", 0), RAMBAM_NAMES.length); }
-    static void setRambam(Context c, int v) { sp(c).edit().putInt("rambam", v).apply(); }
+    /** מצב מכשיר: 0 זיהוי אוטומטי, 1 מכשיר מקשים, 2 מסך מגע. */
+    static final String[] DEVICE_NAMES = {"זיהוי אוטומטי", "מכשיר מקשים", "מסך מגע"};
+    static int device(Context c) { return clamp(sp(c).getInt("device", 0), DEVICE_NAMES.length); }
+    static void setDevice(Context c, int v) { sp(c).edit().putInt("device", v).apply(); }
+
+    /** האם זה מכשיר מקשים (ניווט במקשי חצים): לפי ההגדרה, ובאוטומטי - לפי תצורת המכשיר. */
+    static boolean keypad(Context c) {
+        int d = device(c);
+        if (d == 1) return true;
+        if (d == 2) return false;
+        android.content.res.Configuration cf = c.getResources().getConfiguration();
+        return cf.keyboard == android.content.res.Configuration.KEYBOARD_12KEY
+                || cf.navigation == android.content.res.Configuration.NAVIGATION_DPAD
+                || cf.navigation == android.content.res.Configuration.NAVIGATION_TRACKBALL
+                || cf.navigation == android.content.res.Configuration.NAVIGATION_WHEEL;
+    }
 
     /** הזמן האחרון שעד אליו נשלחו תזכורות (כדי לא לשלוח פעמיים, ולהשלים תזכורות שהוחמצו בזמן כיבוי). */
     static long lastFired(Context c) { return sp(c).getLong("last_fired", 0); }

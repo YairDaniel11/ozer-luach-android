@@ -9,12 +9,16 @@ import android.widget.ScrollView;
 
 /** הגדרות. כל שורה פותחת בחירה; המסך נבנה מחדש אחרי כל שינוי. */
 public class SettingsActivity extends Base {
+    /** extra: true = מסך הגדרות האירועים החוזרים בלבד (נפתח מכפתור בהגדרות). */
+    static final String EXTRA_RECURRING = "recurring";
     LinearLayout list;
     private ScrollView sv;
+    private boolean recurringPage;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        topBar("הגדרות", null);
+        recurringPage = getIntent().getBooleanExtra(EXTRA_RECURRING, false);
+        topBar(recurringPage ? "אירועים חוזרים" : "הגדרות", null);
         sv = new ScrollView(this);
         list = ui.column();
         list.setPadding(0, 0, 0, ui.dp(16));
@@ -53,6 +57,20 @@ public class SettingsActivity extends Base {
     void build() {
         list.removeAllViews();
         final Activity a = this;
+        if (recurringPage) {
+            buildRecurring();
+            return;
+        }
+
+        // רשימת האירועים - בראש ההגדרות
+        item(list, "רשימת האירועים", Store.get(a).count() + " אירועים", new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new android.content.Intent(a, ListActivity.class)); }
+        });
+        item(list, "הגדרות אירועים חוזרים", "אדר, יום ל' בחודש וכו' - בהכרעה שלך", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new android.content.Intent(a, SettingsActivity.class).putExtra(EXTRA_RECURRING, true));
+            }
+        });
 
         list.addView(ui.section("זמנים"));
         item(list, "עיר לזמני היום", Zmanim.city(Prefs.city(a)).name, new View.OnClickListener() {
@@ -68,11 +86,42 @@ public class SettingsActivity extends Base {
         choice("הדלקת נרות לפני השקיעה", Zmanim.CANDLE_NAMES, Prefs.candles(a), new Setter() {
             @Override public void set(int v) { Prefs.setCandles(a, v); }
         });
-        choice("רמב\"ם יומי", Prefs.RAMBAM_NAMES, Prefs.rambam(a), new Setter() {
-            @Override public void set(int v) { Prefs.setRambam(a, v); }
-        });
 
-        buildEvents();
+        list.addView(ui.section("תזכורות"));
+        item(list, "תזכורת בבוקר / שבוע לפני - בשעה", Zmanim.hm(Prefs.morningMin(a)), new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                ui.timePicker("תזכורת בבוקר / שבוע לפני - בשעה", Prefs.morningMin(a), null, new Ui.OnTime() {
+                    @Override public void on(int minutes) {
+                        Prefs.setMorningMin(a, minutes);
+                        Alarms.schedule(a);
+                        rebuild();
+                    }
+                }, null);
+            }
+        });
+        int ev = Prefs.eveningMin(a);
+        item(list, "תזכורת בערב שלפני", ev < 0 ? "שעה לפני השקיעה" : Zmanim.hm(ev), new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                final int cur = Prefs.eveningMin(a);
+                ui.choose("תזכורת בערב שלפני", new String[]{"שעה לפני השקיעה", "שעה קבועה"}, cur < 0 ? 0 : 1, new Ui.OnChoose() {
+                    @Override public void onChoose(int i) {
+                        if (i == 0) {
+                            Prefs.setEveningMin(a, Prefs.EVENING_BEFORE_SUNSET);
+                            Alarms.schedule(a);
+                            rebuild();
+                            return;
+                        }
+                        ui.timePicker("תזכורת בערב שלפני - בשעה", cur < 0 ? 1080 : cur, null, new Ui.OnTime() {
+                            @Override public void on(int minutes) {
+                                Prefs.setEveningMin(a, minutes);
+                                Alarms.schedule(a);
+                                rebuild();
+                            }
+                        }, null);
+                    }
+                });
+            }
+        });
 
         list.addView(ui.section("מראה"));
         choice("תצוגה בפתיחה", Prefs.START_NAMES, Prefs.gregMode(a) ? 1 : 0, new Setter() {
@@ -99,6 +148,9 @@ public class SettingsActivity extends Base {
                 themeChanged();
             }
         });
+        choice("סוג המכשיר", Prefs.DEVICE_NAMES, Prefs.device(a), new Setter() {
+            @Override public void set(int v) { Prefs.setDevice(a, v); }
+        });
 
         buildData();
 
@@ -114,8 +166,8 @@ public class SettingsActivity extends Base {
         });
     }
 
-    /** הגדרות אירועים ותזכורות. ההכרעות ההלכתיות - של המשתמש; ברירת המחדל ניטרלית (שני המועדים). */
-    void buildEvents() {
+    /** מסך הגדרות האירועים החוזרים. ההכרעות ההלכתיות - של המשתמש; ברירת המחדל ניטרלית (שני המועדים). */
+    void buildRecurring() {
         final Activity a = this;
         list.addView(ui.section("אירועים חוזרים לפי הלוח העברי"));
         item(list, "על ההגדרות האלה", "ההכרעה ההלכתית שלך - ברירת המחדל מזכירה בשני המועדים", new View.OnClickListener() {
@@ -136,16 +188,6 @@ public class SettingsActivity extends Base {
         });
         choice("יום ל' בחודש של 29 ימים", Prefs.DAY30_NAMES, Prefs.day30(a), new Setter() {
             @Override public void set(int v) { Prefs.setDay30(a, v); Alarms.schedule(a); }
-        });
-        list.addView(ui.section("תזכורות"));
-        choice("תזכורת בבוקר / שבוע לפני - בשעה", Prefs.MORNING_NAMES, Prefs.morning(a), new Setter() {
-            @Override public void set(int v) { Prefs.setMorning(a, v); Alarms.schedule(a); }
-        });
-        choice("תזכורת בערב שלפני", Prefs.EVENING_NAMES, Prefs.evening(a), new Setter() {
-            @Override public void set(int v) { Prefs.setEvening(a, v); Alarms.schedule(a); }
-        });
-        item(list, "רשימת האירועים", Store.get(a).count() + " אירועים", new View.OnClickListener() {
-            @Override public void onClick(View v) { startActivity(new android.content.Intent(a, ListActivity.class)); }
         });
     }
 
@@ -335,8 +377,7 @@ public class SettingsActivity extends Base {
 
     static void about(Activity a, Ui ui) {
         ui.message("לוח", "לוח - לוח שנה עברי ולועזי, " + Updater.current(a) + "\n\n"
-                + "אפליקציה נלווית ל\"עוזר אישי\", ועובדת גם בלעדיו: בלי רשת (חוץ מבדיקת עדכונים) ובלי root.\n\n"
                 + "חגים ופרשות - מנהג ארץ ישראל. זמני היום - חישוב אסטרונומי בגובה פני הים, לא תחליף ללוח זמנים מוסמך.\n\n"
-                + "קוד פתוח: github.com/YairDaniel11/ozer-luach-android", true);
+                + "אפליקציה נלווית ל\"עוזר אישי\", ועובדת גם בלעדיו: בלי רשת (חוץ מבדיקת עדכונים) ובלי root.", true);
     }
 }

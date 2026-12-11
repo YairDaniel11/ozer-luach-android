@@ -13,7 +13,7 @@ import java.util.Calendar;
 
 /**
  * המסך הראשי: חודש עברי או לועזי, ומתחתיו פרטי היום הנבחר.
- * מקשים: חצים - יום/שבוע, אישור - פתיחת היום, 1/3 - חודש קודם/הבא, 7/9 - שנה קודמת/הבאה,
+ * מקשים: חצים - יום/שבוע (חץ למעלה מהשורה הראשונה - לחצי החודש והשנה), אישור - פתיחת היום, 1/3 - חודש קודם/הבא, 7/9 - שנה קודמת/הבאה,
  * ✱ - היום, # - עברי/לועזי, 0 - קפיצה לתאריך, תפריט - כל הפעולות.
  */
 public class MainActivity extends Base implements MonthView.Listener {
@@ -21,6 +21,7 @@ public class MainActivity extends Base implements MonthView.Listener {
 
     private MonthView month;
     private TextView title, subtitle, info;
+    private View yearBack, monthBack, monthFwd, yearFwd;
     private long selected;
     /** מספר האירועים לכל יום ברשת המוצגת. */
     private final java.util.Map<Long, Integer> marks = new java.util.HashMap<>();
@@ -34,29 +35,31 @@ public class MainActivity extends Base implements MonthView.Listener {
         // כל המסך בצבע הלוח (אפור במקור)
         root.setBackgroundColor(ui.calGrid);
         LinearLayout bar = ui.navBar();
-        bar.addView(arrow("»", new Runnable() { @Override public void run() { shiftYear(-1); } }));
-        bar.addView(arrow("›", new Runnable() { @Override public void run() { shiftMonth(-1); } }));
-        LinearLayout texts = ui.column();
-        texts.setGravity(android.view.Gravity.CENTER);
-        title = ui.text("", 17, ui.calNavText, true);
+        // מימין: שנה אחורה, חודש אחורה; משמאל: חודש קדימה, שנה קדימה (חיצים מצוירים, נגישים גם במקשים)
+        yearBack = arrow(false, true, new Runnable() { @Override public void run() { shiftYear(-1); } });
+        monthBack = arrow(false, false, new Runnable() { @Override public void run() { shiftMonth(-1); } });
+        bar.addView(yearBack);
+        bar.addView(monthBack);
+        title = ui.text("", 18, ui.calNavText, false);
         title.setSingleLine(true);
         title.setGravity(android.view.Gravity.CENTER);
-        subtitle = ui.text("", 11, Ui.mix(ui.calNavText, ui.calNav, 0.2f), false);
-        subtitle.setSingleLine(true);
-        subtitle.setGravity(android.view.Gravity.CENTER);
-        subtitle.setVisibility(View.GONE); // במקור - רק החודש והשנה
-        texts.addView(title, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        texts.addView(subtitle, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        texts.setClickable(true);
-        texts.setOnClickListener(new View.OnClickListener() {
+        title.setFocusable(true);
+        title.setClickable(true);
+        title.setBackgroundDrawable(ui.ghost(14));
+        title.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { menu(); }
         });
-        bar.addView(texts, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        bar.addView(arrow("‹", new Runnable() { @Override public void run() { shiftMonth(1); } }));
-        bar.addView(arrow("«", new Runnable() { @Override public void run() { shiftYear(1); } }));
+        subtitle = ui.text("", 11, ui.calNavText, false);
+        subtitle.setVisibility(View.GONE); // במקור - רק החודש והשנה
+        bar.addView(title, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        monthFwd = arrow(true, false, new Runnable() { @Override public void run() { shiftMonth(1); } });
+        yearFwd = arrow(true, true, new Runnable() { @Override public void run() { shiftYear(1); } });
+        bar.addView(monthFwd);
+        bar.addView(yearFwd);
         root.addView(bar, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         month = new MonthView(this, ui);
+        month.setId(View.generateViewId());
         month.setListener(this);
         month.setMarks(new MonthView.Marks() {
             @Override public int events(long rd) {
@@ -71,7 +74,7 @@ public class MainActivity extends Base implements MonthView.Listener {
         // תיאור היום הנבחר במרכז, מתחת ללוח (כמו במקור)
         ScrollView sv = new ScrollView(this);
         sv.setFocusable(false);
-        info = ui.text("", 15, ui.calText, false);
+        info = ui.text("", 18, ui.calText, false);
         info.setGravity(android.view.Gravity.CENTER);
         if (ui.calShadow) info.setShadowLayer(ui.dp(1), 0, ui.dp(1), 0xFF333333);
         info.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(6));
@@ -80,12 +83,9 @@ public class MainActivity extends Base implements MonthView.Listener {
         ui.margins(sp, 6, 4, 6, 2);
         root.addView(sv, sp);
 
-        TextView hint = ui.text("1/3 חודש · 5 פתיחה · # לועזי · 2 חדש · תפריט", 11, ui.onSurfaceVariant, false);
-        hint.setPadding(ui.dp(8), ui.dp(1), ui.dp(8), ui.dp(3));
-        hint.setGravity(android.view.Gravity.CENTER);
-        hint.setSingleLine(true);
-        hint.setVisibility(View.GONE); // במקור אין שורת רמז; המקשים בתפריט
-        root.addView(hint, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // במקשים: חץ למעלה מהשורה הראשונה מגיע לפס הניווט, וחץ למטה חוזר ללוח
+        month.setNextFocusUpId(monthBack.getId());
+        for (View v : new View[]{yearBack, monthBack, title, monthFwd, yearFwd}) v.setNextFocusDownId(month.getId());
 
         month.show(selected, Prefs.gregMode(this));
         loadMarks();
@@ -201,13 +201,10 @@ public class MainActivity extends Base implements MonthView.Listener {
         return sb;
     }
 
-    /** כפתור חץ בפס הניווט. */
-    private TextView arrow(String label, final Runnable r) {
-        TextView t = ui.text(label, 22, ui.calNavText, true);
-        t.setGravity(android.view.Gravity.CENTER);
-        t.setPadding(ui.dp(8), 0, ui.dp(8), ui.dp(2));
-        t.setClickable(true);
-        t.setFocusable(false);
+    /** חץ בפס הניווט: מצויר, עם מיקוד (במקשים) ולחיצה (במגע). */
+    private View arrow(boolean left, boolean dbl, final Runnable r) {
+        Arrow t = new Arrow(this, left, dbl, ui.calNavText);
+        t.setId(View.generateViewId());
         t.setBackgroundDrawable(ui.ghost(14));
         t.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { r.run(); }
@@ -282,21 +279,16 @@ public class MainActivity extends Base implements MonthView.Listener {
     }
 
     private void jump() {
-        ui.input("קפיצה לתאריך (למשל: כ\"ג אדר, י' שבט תשפ\"ח, 12.3.2027)", "", new Ui.OnText() {
-            @Override public void onText(String text) {
-                long rd = Jump.parse(text, today());
-                if (rd < 0) ui.message("קפיצה לתאריך", "לא הבנתי את התאריך \"" + text + "\".");
-                else go(rd);
-            }
+        ui.datePicker("קפיצה לתאריך", selected, month.greg(), new Ui.OnDate() {
+            @Override public void on(long rd, boolean greg) { go(rd); }
         });
     }
 
-    /** תפריט 3×3 כמו במקור; בכל אריח המקש הקצר שלו. חזרה - בימין למטה. */
+    /** תפריט 3×2 כמו במקור; בכל אריח המקש הקצר שלו. חזרה - במקש החזרה של המכשיר. */
     void menu() {
-        String[] keys = {"0", "✱", "#", "8", "2", "5", "", "", ""};
-        String[] labels = {"עבור אל", "להיום", month.greg() ? "עברי" : "לועזי", "אירועים", "אירוע חדש", "זמני היום",
-                "חזרה", "הגדרות", "אודות"};
-        ui.tiles("תפריט", keys, labels, 6, new Ui.OnChoose() {
+        String[] keys = {"0", "✱", "#", "8", "2", ""};
+        String[] labels = {"עבור אל", "להיום", month.greg() ? "עברי" : "לועזי", "אירועים", "אירוע חדש", "הגדרות"};
+        ui.tiles("תפריט", keys, labels, -1, new Ui.OnChoose() {
             @Override public void onChoose(int i) {
                 switch (i) {
                     case 0: jump(); break;
@@ -304,9 +296,7 @@ public class MainActivity extends Base implements MonthView.Listener {
                     case 2: toggleMode(); break;
                     case 3: startActivity(new Intent(MainActivity.this, ListActivity.class)); break;
                     case 4: EventActivity.create(MainActivity.this, selected); break;
-                    case 5: onOpen(selected); break;
-                    case 7: startActivity(new Intent(MainActivity.this, SettingsActivity.class)); break;
-                    case 8: SettingsActivity.about(MainActivity.this, ui); break;
+                    case 5: startActivity(new Intent(MainActivity.this, SettingsActivity.class)); break;
                     default: break;
                 }
             }
