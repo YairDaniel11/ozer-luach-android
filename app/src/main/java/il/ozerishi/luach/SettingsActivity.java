@@ -198,13 +198,13 @@ public class SettingsActivity extends Base {
         choice("גיבוי אוטומטי אחרי כל שינוי", new String[]{"פעיל", "כבוי"}, Prefs.autoBackup(a) ? 0 : 1, new Setter() {
             @Override public void set(int v) { Prefs.setAutoBackup(a, v == 0); }
         });
-        item(list, "גיבוי עכשיו", Backup.file(a).getAbsolutePath(), new View.OnClickListener() {
+        item(list, "גיבוי עכשיו", "שומר עותק של האירועים וההגדרות בקובץ, כדי לשחזר אחרי התקנה מחדש או החלפת מכשיר.\n" + Backup.file(a).getAbsolutePath(), new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (needStorage()) return;
                 ui.message("גיבוי", Backup.save(a, true));
             }
         });
-        item(list, "שחזור מגיבוי", "מיזוג: אירועים קיימים לא נמחקים", new View.OnClickListener() {
+        item(list, "שחזור מגיבוי", "מחזיר אירועים והגדרות מהקובץ שנשמר. אירועים שכבר קיימים לא נמחקים ולא מוכפלים.", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (needStorage()) return;
                 final java.io.File f = Backup.file(a);
@@ -234,7 +234,7 @@ public class SettingsActivity extends Base {
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { HebQin.importWithPreview(SettingsActivity.this); }
                 });
-        item(list, "ייצוא לקובץ ICS", new java.io.File(Files.dataDir(a), "luach.ics").getAbsolutePath(), new View.OnClickListener() {
+        item(list, "ייצוא לקובץ ICS", "קובץ יומן סטנדרטי, כדי להעביר את האירועים לאפליקציית יומן אחרת (למשל גוגל קלנדר). לא מחליף את הגיבוי.\n" + new java.io.File(Files.dataDir(a), "luach.ics").getAbsolutePath(), new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (needStorage()) return;
                 try {
@@ -247,10 +247,10 @@ public class SettingsActivity extends Base {
                 }
             }
         });
-        item(list, "ייצוא ליומן המערכת", "לוח נפרד ביומן, שנתיים קדימה; מתעדכן רק כשמייצאים שוב", new View.OnClickListener() {
+        item(list, "ייצוא ליומן המערכת", "יוצר לוח נפרד באפליקציית היומן של הטלפון, עם האירועים לשנתיים קדימה, כדי לראות אותם שם. לא מתעדכן לבד - צריך לייצא שוב אחרי שינוי.", new View.OnClickListener() {
             @Override public void onClick(View v) { calendar(true); }
         });
-        item(list, "הסרת הייצוא מיומן המערכת", null, new View.OnClickListener() {
+        item(list, "הסרת הייצוא מיומן המערכת", "מוחק מהיומן של הטלפון את הלוח שנוצר בייצוא. האירועים כאן נשארים.", new View.OnClickListener() {
             @Override public void onClick(View v) { calendar(false); }
         });
         buildRoot();
