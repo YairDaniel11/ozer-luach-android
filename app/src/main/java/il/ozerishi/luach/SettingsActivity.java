@@ -1,6 +1,7 @@
 package il.ozerishi.luach;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
@@ -11,6 +12,8 @@ import android.widget.ScrollView;
 public class SettingsActivity extends Base {
     /** extra: true = מסך הגדרות האירועים החוזרים בלבד (נפתח מכפתור בהגדרות). */
     static final String EXTRA_RECURRING = "recurring";
+    /** בחירת קובץ גיבוי בבוחר הקבצים של המערכת. */
+    private static final int REQ_RESTORE_FILE = 10;
     LinearLayout list;
     private ScrollView sv;
     private boolean recurringPage;
@@ -208,10 +211,11 @@ public class SettingsActivity extends Base {
             @Override public void onClick(View v) {
                 if (needStorage()) return;
                 final java.io.File f = Backup.file(a);
-                final java.io.File prev = new java.io.File(f.getParentFile(), Backup.PREV);
+                final java.io.File prev = Backup.prevFile(a);
                 int n = Backup.countIn(f), p = Backup.countIn(prev);
                 if (n < 0 && p < 0) {
-                    ui.message("שחזור", "לא נמצא גיבוי ב:\n" + f.getAbsolutePath());
+                    ui.message("שחזור", "לא נמצא גיבוי ב:\n" + f.getAbsolutePath()
+                            + "\n\nאפשר לבחור קובץ ב\"שחזור מקובץ אחר\".");
                     return;
                 }
                 String[] items = {"הגיבוי האחרון (" + Math.max(n, 0) + " אירועים)", "הגיבוי הקודם (" + Math.max(p, 0) + " אירועים)"};
@@ -221,6 +225,11 @@ public class SettingsActivity extends Base {
                         rebuild();
                     }
                 });
+            }
+        });
+        item(list, "שחזור מקובץ אחר", "בחירת קובץ גיבוי, למשל מ-Documents/Ozer אחרי התקנה מחדש.", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!SharedBackup.pick(a, REQ_RESTORE_FILE)) ui.message("שחזור", "אין במכשיר אפליקציה לבחירת קבצים.");
             }
         });
         buildMore();
@@ -357,6 +366,30 @@ public class SettingsActivity extends Base {
         if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
         requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, 2);
         return true;
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_RESTORE_FILE || res != RESULT_OK || data == null || data.getData() == null) return;
+        try {
+            final String text = SharedBackup.readPicked(this, data.getData());
+            Backup.Data d = Backup.parse(text); // בדיקה לפני השאלה
+            final Activity a = this;
+            ui.choose("שחזור (" + d.events.size() + " אירועים)", new String[]{"אירועים בלבד", "אירועים והגדרות"}, 0, new Ui.OnChoose() {
+                @Override public void onChoose(int i) {
+                    String msg;
+                    try {
+                        msg = Backup.restoreText(a, text, i == 1);
+                    } catch (Throwable t) {
+                        msg = "השחזור נכשל: " + t.getMessage();
+                    }
+                    ui.message("שחזור", msg);
+                    rebuild();
+                }
+            });
+        } catch (Throwable t) {
+            ui.message("השחזור נכשל", String.valueOf(t.getMessage()));
+        }
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {

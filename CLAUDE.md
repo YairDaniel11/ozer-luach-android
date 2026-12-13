@@ -25,7 +25,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `SettingsActivity` - שורות בחירה (`ui.choose`/`ui.pick`), נבנה מחדש אחרי כל שינוי.
 - אירועים: `Event` (מודל; קודי `type` = מספרי `_recurrence` של HebQin; `hm` 1-12 קבוע, 6 = אדר סתם, 13/14 = אדר א'/ב'), `Rules` (מופעים, טהור; כללי אדר/יום ל' מ-`Prefs.rules`), `Store` (SQLite + מטמון; `Store.changed` = תזכורות + וידג'ט + גיבוי אוטומטי), `EventActivity` (עורך), `ListActivity`.
 - `Alarms` - התראה אחת ב-AlarmManager לתזכורת הבאה; `lastFired` משלים מה שהוחמץ (עד 12 שעות). `Receiver` גם לאתחול/שינוי שעה/עדכון.
-- `Backup` (+`Json` משלנו) - `Ozer/luach-backup.json`, שחזור במיזוג לפי `uid`.
+- `Backup` (+`Json` משלנו) - `Ozer/luach-backup.json`, שחזור במיזוג לפי `uid`. כותרת, גיבוי קודם (`luach-backup.prev.json`; השם הישן `luach-backup-prev.json` עדיין נקרא) ודחיית קובץ זר/גרסה חדשה - `BackupFormat` (משותף לכל האפליקציות). `SharedBackup` - עותק ב-Documents/Ozer באנדרואיד 10+, ושחזור מקובץ דרך בוחר הקבצים.
 - `HebQin` - ייבוא מה-Provider שלו בלי root (`uid = hebqin-<_id>`); `Ics` - ייצוא RFC 5545 (חזרה עברית נפרסת); `SysCal` - לוח מקומי נפרד ביומן המערכת; `Widget`.
 - `LinkCore` (טהור, `LinkTest`) + `LinkProvider` - ממשק החיבור, `docs/link.md`. שינוי שובר = `api` עולה, ולעדכן את README ואת העוזר.
 - `Root` - רשות: su -> גיבוי `/data/data/com.sec.jewishcalendar` ל-`Ozer/originals/`, ורק אם הצליח `pm disable-user`; `pm enable` להחזרה.
