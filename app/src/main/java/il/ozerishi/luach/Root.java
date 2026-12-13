@@ -75,7 +75,7 @@ final class Root {
         String src = "/data/data/" + HebQin.PKG;
         String d = dir.getAbsolutePath();
         Object[] r = run("cp -r " + src + "/databases '" + d + "/' 2>&1; cp -r " + src + "/shared_prefs '" + d + "/' 2>&1; "
-                + "chmod -R 777 '" + d + "'; ls -R '" + d + "'");
+                + PrivateCopy.shell("'" + d.replace("'", "'\\''") + "'", c.getApplicationInfo().uid) + "; ls -R '" + d + "'");
         log.append((String) r[1]);
         File db = new File(dir, "databases");
         if (!db.isDirectory() || db.list() == null || db.list().length == 0) return null;
