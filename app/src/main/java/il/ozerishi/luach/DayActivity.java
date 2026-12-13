@@ -59,7 +59,21 @@ public class DayActivity extends Base {
 
     @Override protected void onRestart() {
         super.onRestart();
+        // חזרה מעריכת אירוע: המיקוד נשאר על אותו אירוע (אם עדיין ביום הזה), ולא קופץ ל"אירוע חדש"
+        View f = getCurrentFocus();
+        Object tag = f != null && f.getParent() == body ? f.getTag() : null;
         build();
+        if (tag == null) return;
+        for (int i = 0; i < body.getChildCount(); i++) {
+            final View c = body.getChildAt(i);
+            if (tag.equals(c.getTag())) {
+                c.requestFocus();
+                scroll.post(new Runnable() {
+                    @Override public void run() { scroll.scrollTo(0, Math.max(0, c.getTop() - ui.dp(8))); }
+                });
+                return;
+            }
+        }
     }
 
     private void go(long newRd) {
@@ -91,6 +105,7 @@ public class DayActivity extends Base {
             }
             c.setFocusable(true);
             c.setClickable(true);
+            c.setTag(e.id);
             c.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { EventActivity.open(DayActivity.this, e.id); }
             });

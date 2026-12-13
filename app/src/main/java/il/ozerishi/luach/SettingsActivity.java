@@ -28,6 +28,23 @@ public class SettingsActivity extends Base {
         sv.addView(list);
         root.addView(sv, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         build();
+        // אחרי שינוי מראה (המסך נוצר מחדש) - המיקוד חוזר לשורה שנבחרה, ולא לראש ההגדרות
+        int idx = b != null ? b.getInt(STATE_FOCUS, -1) : -1;
+        if (idx >= 0 && idx < list.getChildCount() && list.getChildAt(idx).isFocusable()) list.getChildAt(idx).requestFocus();
+    }
+
+    private static final String STATE_FOCUS = "focus";
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        View f = getCurrentFocus();
+        out.putInt(STATE_FOCUS, f != null ? list.indexOfChild(f) : -1);
+    }
+
+    /** חזרה מרשימת האירועים או מהגדרות האירועים החוזרים - מספר האירועים וההגדרות מתעדכנים. */
+    @Override protected void onRestart() {
+        super.onRestart();
+        rebuild();
     }
 
     interface Setter {
@@ -260,7 +277,12 @@ public class SettingsActivity extends Base {
             @Override public void onClick(View v) { calendar(true); }
         });
         item(list, "הסרת הייצוא מיומן המערכת", "מוחק מהיומן של הטלפון את הלוח שנוצר בייצוא. האירועים כאן נשארים.", new View.OnClickListener() {
-            @Override public void onClick(View v) { calendar(false); }
+            @Override public void onClick(View v) {
+                ui.confirm("הסרה מיומן המערכת", "למחוק מהיומן של הטלפון את הלוח שנוצר בייצוא? האירועים כאן נשארים.",
+                        "הסרה", "ביטול", new Runnable() {
+                            @Override public void run() { calendar(false); }
+                        }, null);
+            }
         });
         buildRoot();
     }
@@ -399,6 +421,12 @@ public class SettingsActivity extends Base {
             if (ok) calendar(pendingExport);
             else ui.message("יומן המערכת", "בלי הרשאה ליומן אי אפשר לייצא אליו.");
             return;
+        }
+        if (code == 2) {
+            // needStorage: הפעולה עצמה לא רצה - צריך ללחוץ עליה שוב
+            boolean ok = results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if (ok) toast("ההרשאה ניתנה - אפשר ללחוץ שוב על הפעולה");
+            else ui.message("הרשאת אחסון", "בלי הרשאה לאחסון אי אפשר לשמור או לקרוא את קובץ הגיבוי.");
         }
         rebuild();
     }

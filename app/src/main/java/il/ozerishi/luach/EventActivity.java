@@ -24,6 +24,8 @@ public class EventActivity extends Base {
     private boolean isNew;
     private LinearLayout form;
     private EditText title, note;
+    /** האירוע כפי שנפתח - כדי לשאול לפני יציאה בלי שמירה. */
+    private Event orig;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -46,8 +48,41 @@ public class EventActivity extends Base {
 
         title = field("שם האירוע", e.title, false, 23);
         note = field("הערה", e.note, true, 17);
+        orig = e.copy();
         build();
         title.requestFocus();
+        // אנדרואיד 13+ עם חזרה חזויה (ברירת המחדל ב-targetSdk 36 מאנדרואיד 16) - onBackPressed לא נקרא
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    new android.window.OnBackInvokedCallback() {
+                        @Override public void onBackInvoked() { leave(); }
+                    });
+        }
+    }
+
+    @Override public void onBackPressed() {
+        leave();
+    }
+
+    /** יש שינוי שלא נשמר (בשדות הכתיבה או בבחירות). */
+    private boolean dirty() {
+        return !title.getText().toString().trim().equals(orig.title.trim())
+                || !note.getText().toString().trim().equals(orig.note.trim())
+                || e.type != orig.type || e.kind != orig.kind || e.baseRd != orig.baseRd
+                || e.hm != orig.hm || e.hd != orig.hd || e.afterSunset != orig.afterSunset
+                || e.time != orig.time || e.remind != orig.remind;
+    }
+
+    /** חזרה/ביטול: אם יש שינויים - שואלים לפני שהם הולכים לאיבוד. */
+    private void leave() {
+        if (!dirty()) {
+            finish();
+            return;
+        }
+        ui.confirm("יציאה בלי שמירה?", "השינויים באירוע לא יישמרו.", "יציאה בלי שמירה", "המשך עריכה",
+                new Runnable() {
+                    @Override public void run() { finish(); }
+                }, null);
     }
 
     private EditText field(String hint, String value, boolean multi, float sp) {
@@ -113,7 +148,7 @@ public class EventActivity extends Base {
         });
         TextView cancel = ui.tonal("ביטול");
         cancel.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { finish(); }
+            @Override public void onClick(View v) { leave(); }
         });
         if (isNew) {
             form.addView(ui.pair(save, cancel));

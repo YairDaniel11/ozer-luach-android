@@ -223,6 +223,8 @@ public class MainActivity extends Base implements MonthView.Listener {
     private View arrow(boolean left, boolean dbl, final Runnable r) {
         Arrow t = new Arrow(this, left, dbl, ui.calNavText);
         t.setId(View.generateViewId());
+        // לקורא מסך (TalkBack): החץ מצויר ואין בו טקסט. ב-RTL ימין = אחורה, שמאל = קדימה
+        t.setContentDescription(dbl ? (left ? "שנה הבאה" : "שנה קודמת") : (left ? "חודש הבא" : "חודש קודם"));
         t.setBackgroundDrawable(ui.ghost(14));
         t.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { r.run(); }
