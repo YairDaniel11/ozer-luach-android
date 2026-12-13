@@ -49,3 +49,5 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `ContentProvider.call()` לא נבדק מול `android:permission` של ה-provider - לבדוק ידנית (`checkCallingPermission`).
 - קוד HebQin המפוענח קנייני: רק לעיון בהתנהגות ובמבנה הנתונים, לעולם לא להעתיק למאגר.
 - הכרעות הלכתיות (כלל אדר בשנה מעוברת, יום ל' בחודש חסר, לידה/פטירה אחרי השקיעה) - הגדרות עם ברירת מחדל ניטרלית ("בשני האדרים"/"בשני הימים"), ובממשק כתוב שההכרעה של המשתמש.
+
+- קוד משותף (תאריך עברי, זמני היום, חגים, גיבוי, PrivateCopy): מקור האמת הוא המאגר ozer-common. לא לשנות עותק כאן לבד: לתקן שם ולהריץ `java tools/DriftCheck.java <ozer-common> <המאגר הזה> --sync`. ה-CI בודק שאין סטייה.
