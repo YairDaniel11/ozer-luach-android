@@ -578,16 +578,17 @@ final class Ui {
 
     /**
      * שורות כפתורים (כלל קבוע מהמשתמש, בכל המסכים): הכפתורים מתחלקים שווה בשווה על כל רוחב החלון;
-     * אישור/המשך/שמירה תמיד משמאל, ביטול/חזרה תמיד מימין. השורה RTL, ולכן הכפתור שנוסף ראשון מופיע מימין.
+     * אישור/המשך/שמירה תמיד משמאל, ביטול/חזרה תמיד מימין. השורה נבנית משמאל לימין (LTR קבוע), כדי שהסדר
+     * יהיה נכון גם באנדרואיד 4.4, שבו אי אפשר לקבוע כיוון RTL והשורה תמיד משמאל לימין.
      * (שינוי מהעוזר: שם האישור היה מימין והכפתורים ברוחב התוכן.)
      */
     LinearLayout pair(TextView ok, TextView cancel) {
-        return buttons(cancel, ok);
+        return buttons(ok, cancel);
     }
 
     /** שלושה כפתורים: אישור משמאל, פעולה נוספת (למשל מחיקה) באמצע, ביטול מימין - שליש כל אחד. */
     LinearLayout trio(TextView ok, TextView middle, TextView cancel) {
-        return buttons(cancel, middle, ok);
+        return buttons(ok, middle, cancel);
     }
 
     /** כפתור יחיד (סגירה/ביטול/חזרה) - על כל רוחב החלון. */
@@ -595,12 +596,12 @@ final class Ui {
         return buttons(b);
     }
 
-    /** מימין לשמאל, כל כפתור באותו רוחב. */
-    private LinearLayout buttons(TextView... rightToLeft) {
+    /** משמאל לימין, כל כפתור באותו רוחב. */
+    private LinearLayout buttons(TextView... leftToRight) {
         LinearLayout row = row();
-        if (Build.VERSION.SDK_INT >= 17) row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        if (Build.VERSION.SDK_INT >= 17) row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         row.setPadding(dp(12), dp(4), dp(12), dp(4));
-        for (TextView b : rightToLeft) {
+        for (TextView b : leftToRight) {
             LinearLayout.LayoutParams l = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
             l.setMargins(dp(4), 0, dp(4), 0);
             b.setGravity(Gravity.CENTER);
