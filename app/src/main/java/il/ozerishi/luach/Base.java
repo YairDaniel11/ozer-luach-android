@@ -25,6 +25,8 @@ abstract class Base extends Activity {
         Ui.applyTheme(this);
         super.onCreate(b);
         Files.initLog(this);
+        // נפתח מהתראת התזכורות - הרשימה שבה נקראה
+        if (getIntent() != null && getIntent().getBooleanExtra(Alarms.EXTRA_SEEN, false)) Alarms.seen(this);
         myGen = themeGen;
         ui = new Ui(this);
         ui.styleWindow(this);

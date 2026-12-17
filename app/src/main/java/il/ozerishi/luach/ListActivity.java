@@ -17,7 +17,9 @@ import java.util.List;
  * מקשים: # - החלפת סינון, 2 - אירוע חדש.
  */
 public class ListActivity extends Base {
-    private static final String[] FILTERS = {"כל האירועים", "ימי זיכרון", "ימי הולדת", "אירועים אחרים"};
+    /** 0 = הכול; אחר כך לפי סוג (Event.KIND_*, באותו סדר). */
+    private static final String[] FILTERS = {"כל האירועים", "אירועים כלליים", "ימי זיכרון", "ימי הולדת", "ימי נישואין",
+            "פגישות", "תורים", "תשלומים", "משימות", "סוגים אחרים"};
     private int filter;
     private boolean byName;
     private LinearLayout list;
@@ -43,12 +45,7 @@ public class ListActivity extends Base {
     }
 
     private boolean matches(Event e) {
-        switch (filter) {
-            case 1: return e.kind == Event.YAHRZEIT;
-            case 2: return e.kind == Event.BIRTHDAY;
-            case 3: return e.kind == Event.GENERAL;
-            default: return true;
-        }
+        return filter == 0 || e.kind == filter - 1;
     }
 
     /** בונה מחדש ומחזיר את המיקוד לאותה שורה (אותו אירוע, או אותו מקום אם נמחק), כדי שלא יקפוץ לראש המסך. */

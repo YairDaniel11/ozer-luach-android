@@ -172,6 +172,26 @@ public class SettingsActivity extends Base {
             @Override public void set(int v) { Prefs.setDevice(a, v); }
         });
 
+        list.addView(ui.section("וידג'ט"));
+        choice("רקע הווידג'ט", Prefs.WIDGET_BG_NAMES, Prefs.widgetBg(a), new Setter() {
+            @Override public void set(int v) {
+                Prefs.setWidgetBg(a, v);
+                Widget.updateAll(a);
+            }
+        });
+        choice("גודל הכתב בווידג'ט", Prefs.WIDGET_SIZE_NAMES, Prefs.widgetSize(a), new Setter() {
+            @Override public void set(int v) {
+                Prefs.setWidgetSize(a, v);
+                Widget.updateAll(a);
+            }
+        });
+        choice("האירוע הקרוב בווידג'ט", new String[]{"מוצג", "מוסתר"}, Prefs.widgetNext(a) ? 0 : 1, new Setter() {
+            @Override public void set(int v) {
+                Prefs.setWidgetNext(a, v == 0);
+                Widget.updateAll(a);
+            }
+        });
+
         buildData();
 
         list.addView(ui.section("כללי"));

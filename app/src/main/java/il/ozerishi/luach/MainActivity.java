@@ -46,8 +46,9 @@ public class MainActivity extends Base implements MonthView.Listener {
         title.setFocusable(true);
         title.setClickable(true);
         title.setBackgroundDrawable(ui.ghost(14));
+        // לחיצה על החודש: קפיצה לחודש/שנה אחרים (בלוח עברי - תאריך עברי, בלועזי - לועזי)
         title.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { menu(); }
+            @Override public void onClick(View v) { jump(); }
         });
         subtitle = ui.text("", 11, ui.calNavText, false);
         subtitle.setVisibility(View.GONE); // במקור - רק החודש והשנה
@@ -74,6 +75,7 @@ public class MainActivity extends Base implements MonthView.Listener {
         // תיאור היום הנבחר במרכז, מתחת ללוח (כמו במקור)
         ScrollView sv = new ScrollView(this);
         sv.setFocusable(false);
+        sv.setVerticalScrollBarEnabled(false); // בלי פס גלילה בצד האירועים של היום
         info = ui.text("", 18, ui.calText, false);
         info.setGravity(android.view.Gravity.CENTER);
         if (ui.calShadow) info.setShadowLayer(ui.dp(1), 0, ui.dp(1), 0xFF333333);

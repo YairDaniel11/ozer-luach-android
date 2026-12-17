@@ -16,7 +16,7 @@ import java.util.UUID;
  * הרשימה נשמרת גם בזיכרון (מעט אירועים; קריאה מהירה למסך החודש ול-Link).
  */
 final class Store extends SQLiteOpenHelper {
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static Store inst;
     private static List<Event> cache;
 
@@ -32,11 +32,16 @@ final class Store extends SQLiteOpenHelper {
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE events (_id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT UNIQUE, title TEXT NOT NULL,"
                 + " type INTEGER, kind INTEGER, base_rd INTEGER, heb_month INTEGER, heb_day INTEGER,"
-                + " after_sunset INTEGER, time INTEGER, remind INTEGER, note TEXT, created INTEGER, updated INTEGER, source TEXT)");
+                + " after_sunset INTEGER, time INTEGER, remind INTEGER, note TEXT, created INTEGER, updated INTEGER, source TEXT,"
+                + " remind_min INTEGER DEFAULT -1, kind_name TEXT)");
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldV, int newV) {
-        // גרסאות עתידיות: ALTER TABLE בלבד - לעולם לא למחוק נתונים (הבאג של HebQin)
+        // ALTER TABLE בלבד - לעולם לא למחוק נתונים (הבאג של HebQin)
+        if (oldV < 2) {
+            db.execSQL("ALTER TABLE events ADD COLUMN remind_min INTEGER DEFAULT -1");
+            db.execSQL("ALTER TABLE events ADD COLUMN kind_name TEXT");
+        }
     }
 
     private static ContentValues values(Event e) {
@@ -55,6 +60,8 @@ final class Store extends SQLiteOpenHelper {
         v.put("created", e.created);
         v.put("updated", e.updated);
         v.put("source", e.source);
+        v.put("remind_min", e.remindMin);
+        v.put("kind_name", e.kindName);
         return v;
     }
 
@@ -76,6 +83,8 @@ final class Store extends SQLiteOpenHelper {
         e.created = c.getLong(12);
         e.updated = c.getLong(13);
         e.source = c.getString(14);
+        e.remindMin = c.isNull(15) ? -1 : c.getInt(15);
+        e.kindName = c.isNull(16) ? "" : c.getString(16);
         return e;
     }
 
@@ -84,7 +93,8 @@ final class Store extends SQLiteOpenHelper {
         if (cache == null) {
             List<Event> l = new ArrayList<>();
             Cursor c = getReadableDatabase().query("events", new String[]{"_id", "uid", "title", "type", "kind", "base_rd",
-                    "heb_month", "heb_day", "after_sunset", "time", "remind", "note", "created", "updated", "source"},
+                    "heb_month", "heb_day", "after_sunset", "time", "remind", "note", "created", "updated", "source",
+                    "remind_min", "kind_name"},
                     null, null, null, null, "_id");
             try {
                 while (c.moveToNext()) l.add(read(c));

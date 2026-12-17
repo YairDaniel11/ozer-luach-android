@@ -56,6 +56,16 @@ final class Prefs {
     static void setCandles(Context c, int v) { sp(c).edit().putInt("candles", v).apply(); }
 
     /** המסך הראשי מציג חודש עברי (false) או לועזי (true). */
+    // ---------- וידג'ט ----------
+    static final String[] WIDGET_BG_NAMES = {"כחול כהה", "שחור", "בהיר", "שקוף - כתב לבן", "שקוף - כתב כהה"};
+    static final String[] WIDGET_SIZE_NAMES = {"קטן", "רגיל", "גדול", "גדול מאוד"};
+    static int widgetBg(Context c) { return clamp(sp(c).getInt("widget_bg", 0), WIDGET_BG_NAMES.length); }
+    static void setWidgetBg(Context c, int v) { sp(c).edit().putInt("widget_bg", v).apply(); }
+    static int widgetSize(Context c) { return clamp(sp(c).getInt("widget_size", 1), WIDGET_SIZE_NAMES.length); }
+    static void setWidgetSize(Context c, int v) { sp(c).edit().putInt("widget_size", v).apply(); }
+    static boolean widgetNext(Context c) { return sp(c).getBoolean("widget_next", true); }
+    static void setWidgetNext(Context c, boolean v) { sp(c).edit().putBoolean("widget_next", v).apply(); }
+
     static boolean gregMode(Context c) { return sp(c).getBoolean("greg_mode", false); }
     static void setGregMode(Context c, boolean v) { sp(c).edit().putBoolean("greg_mode", v).apply(); }
 
