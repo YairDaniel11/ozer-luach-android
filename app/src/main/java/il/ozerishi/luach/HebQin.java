@@ -15,6 +15,8 @@ import java.util.regex.Pattern;
  * `_recurrence` 0-6 = אותם מספרים כמו Event.type (6 = שנתי עברי, 4 = חודשי עברי),
  * `_reminder`: 0 אין, 1-4 = בזמן/דקות/שעה לפני -> בבוקר היום, 5 = יום לפני -> בערב שלפני, 6 = שבוע לפני.
  * ייבוא חד-פעמי עם תצוגה מקדימה; uid = "hebqin-<_id>", כך שייבוא חוזר לא מכפיל.
+ * במכשירים שבהם לוח השנה העברי בשם אחר: המשתמש בוחר את האפליקציה בהגדרות (Prefs.hebqinPkg),
+ * ומנסים את ה-Provider שלה (רשות "events" אם יש), ואחריו את הכתובת המקורית.
  * (נכתב מאפס לפי מבנה הנתונים; קוד HebQin קנייני ולא הועתק.)
  */
 final class HebQin {
@@ -22,6 +24,82 @@ final class HebQin {
 
     static final String PKG = "com.sec.jewishcalendar";
     static final Uri URI = Uri.parse("content://com.sec.jewishcelandar.events.provider.Events/events");
+
+    /** האפליקציה שנבחרה בהגדרות (ברירת מחדל: HebQin). */
+    static String pkg(Context c) {
+        String p = Prefs.hebqinPkg(c);
+        return p == null || p.length() == 0 ? PKG : p;
+    }
+
+    /** שם האפליקציה לתצוגה ("HebQin" לברירת המחדל). */
+    static String name(Context c) {
+        String p = pkg(c);
+        if (PKG.equals(p)) return "HebQin";
+        try {
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            return pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString();
+        } catch (Throwable t) {
+            return p;
+        }
+    }
+
+    /** הכתובות לנסות: ה-Providers של האפליקציה שנבחרה (קודם מה שמכיל "event"), ואחריהם הכתובת של HebQin. */
+    static List<Uri> uris(Context c) {
+        List<Uri> out = new ArrayList<>();
+        String p = pkg(c);
+        if (!PKG.equals(p)) {
+            try {
+                android.content.pm.ProviderInfo[] pr = c.getPackageManager()
+                        .getPackageInfo(p, android.content.pm.PackageManager.GET_PROVIDERS).providers;
+                List<Uri> other = new ArrayList<>();
+                if (pr != null) {
+                    for (android.content.pm.ProviderInfo i : pr) {
+                        if (i.authority == null) continue;
+                        for (String a : i.authority.split(";")) {
+                            Uri u = Uri.parse("content://" + a + "/events");
+                            if (a.toLowerCase(java.util.Locale.ROOT).contains("event")) out.add(u);
+                            else other.add(u);
+                        }
+                    }
+                }
+                out.addAll(other);
+            } catch (Throwable t) {
+                Files.log("HebQin: " + t);
+            }
+        }
+        out.add(URI);
+        return out;
+    }
+
+    /** אפליקציות שאפשר לבחור (מופיעות במסך האפליקציות): {שם, חבילה}; לוחות שנה קודם. */
+    static List<String[]> candidates(Context c) {
+        android.content.pm.PackageManager pm = c.getPackageManager();
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+        List<String[]> cal = new ArrayList<>(), rest = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        seen.add(c.getPackageName());
+        try {
+            for (android.content.pm.ResolveInfo r : pm.queryIntentActivities(i, 0)) {
+                String p = r.activityInfo.packageName;
+                if (!seen.add(p)) continue;
+                String label = r.loadLabel(pm).toString();
+                String low = (p + " " + label).toLowerCase(java.util.Locale.ROOT);
+                boolean isCal = low.contains("calendar") || low.contains("jewish") || low.contains("heb")
+                        || low.contains("luach") || label.contains("לוח") || label.contains("שנה");
+                (isCal ? cal : rest).add(new String[]{label, p});
+            }
+        } catch (Throwable t) {
+            Files.log("HebQin: " + t);
+        }
+        java.util.Comparator<String[]> byName = new java.util.Comparator<String[]>() {
+            @Override public int compare(String[] a, String[] b) { return a[0].compareTo(b[0]); }
+        };
+        java.util.Collections.sort(cal, byName);
+        java.util.Collections.sort(rest, byName);
+        cal.addAll(rest);
+        return cal;
+    }
 
     private static final Pattern DATE = Pattern.compile("^(\\d{1,2})-(\\d{1,2})-(\\d{4})(?:\\s+(\\d{1,2}):(\\d{2}))?");
 
@@ -52,11 +130,19 @@ final class HebQin {
 
     /** כל האירועים ב-HebQin, או null אם אי אפשר לקרוא (לא מותקן / מושבת / חסום). */
     static List<Event> read(Context c) {
+        for (Uri u : uris(c)) {
+            List<Event> l = read(c, u);
+            if (l != null) return l;
+        }
+        return null;
+    }
+
+    private static List<Event> read(Context c, Uri uri) {
         Cursor cur;
         try {
-            cur = c.getContentResolver().query(URI, null, null, null, null);
+            cur = c.getContentResolver().query(uri, null, null, null, null);
         } catch (Throwable t) {
-            Files.log("HebQin: " + t);
+            Files.log("HebQin: " + uri + ": " + t);
             return null;
         }
         if (cur == null) return null;
@@ -82,7 +168,7 @@ final class HebQin {
 
     static boolean installed(Context c) {
         try {
-            c.getPackageManager().getPackageInfo(PKG, 0);
+            c.getPackageManager().getPackageInfo(pkg(c), 0);
             return true;
         } catch (Throwable t) {
             return false;
@@ -92,17 +178,19 @@ final class HebQin {
     /** מסך הייבוא: תצוגה מקדימה ואישור. */
     static void importWithPreview(final Base a) {
         final List<Event> all = read(a);
+        final String nm = name(a);
         if (all == null) {
-            a.ui.message("ייבוא מ-HebQin", installed(a)
-                    ? "לא הצלחתי לקרוא את האירועים מ-HebQin (אולי האפליקציה מושבתת). אם השבתת אותה - אפשר להחזיר אותה בהגדרות, לייבא, ולהשבית שוב."
-                    : "HebQin לא מותקן במכשיר.");
+            a.ui.message("ייבוא מ-" + nm, installed(a)
+                    ? "לא הצלחתי לקרוא את האירועים מ-" + nm + " (אולי האפליקציה מושבתת, או שזו לא אפליקציית הלוח העברי). "
+                            + "אפשר לבחור אפליקציה אחרת בהגדרות, בשורה \"אפליקציית הלוח העברי\". אם השבתת אותה - אפשר להחזיר אותה בהגדרות, לייבא, ולהשבית שוב."
+                    : nm + " לא מותקן במכשיר. אפשר לבחור את אפליקציית הלוח העברי בהגדרות.");
             return;
         }
         final List<Event> fresh = new ArrayList<>();
         Store st = Store.get(a);
         for (Event e : all) if (st.byUid(e.uid) == null) fresh.add(e);
         if (fresh.isEmpty()) {
-            a.ui.message("ייבוא מ-HebQin", all.isEmpty() ? "אין אירועים ב-HebQin." : "כל " + all.size() + " האירועים כבר יובאו.");
+            a.ui.message("ייבוא מ-" + nm, all.isEmpty() ? "אין אירועים ב-" + nm + "." : "כל " + all.size() + " האירועים כבר יובאו.");
             return;
         }
         StringBuilder sb = new StringBuilder();
@@ -117,13 +205,13 @@ final class HebQin {
             if (e.type != Event.ONCE) sb.append(" (").append(Event.TYPE_NAMES[e.type]).append(")");
         }
         sb.append("\n\nאירוע שנתי שנקבע באדר של שנה פשוטה יחול בשנה מעוברת לפי ההגדרה \"ימי זיכרון/אירועים שנקבעו באדר\". ")
-                .append("אחרי הייבוא כדאי לכבות את התזכורות ב-HebQin, כדי שלא יגיעו פעמיים.");
-        a.ui.confirm("ייבוא מ-HebQin", sb.toString(), "ייבוא", "ביטול", new Runnable() {
+                .append("אחרי הייבוא כדאי לכבות את התזכורות ב-" + nm + ", כדי שלא יגיעו פעמיים.");
+        a.ui.confirm("ייבוא מ-" + nm, sb.toString(), "ייבוא", "ביטול", new Runnable() {
             @Override public void run() {
                 Store s = Store.get(a);
                 for (Event e : fresh) s.putRaw(e);
                 Store.changed(a);
-                a.ui.message("ייבוא מ-HebQin", "יובאו " + fresh.size() + " אירועים.");
+                a.ui.message("ייבוא מ-" + nm, "יובאו " + fresh.size() + " אירועים.");
             }
         }, null);
     }

@@ -276,7 +276,10 @@ public class SettingsActivity extends Base {
     void buildMore() {
         final Activity a = this;
         list.addView(ui.section("ייבוא וייצוא"));
-        item(list, "ייבוא מ-HebQin (הלוח העברי המקורי)", HebQin.installed(a) ? "תצוגה מקדימה לפני הייבוא; ייבוא חוזר לא מכפיל" : "HebQin לא מותקן",
+        item(list, "אפליקציית הלוח העברי", HebQin.name(a) + "\nבמכשירים שבהם הלוח העברי בשם אחר - לבחור אותו כאן", new View.OnClickListener() {
+            @Override public void onClick(View v) { chooseHebApp(); }
+        });
+        item(list, "ייבוא מ-" + HebQin.name(a) + " (הלוח העברי המקורי)", HebQin.installed(a) ? "תצוגה מקדימה לפני הייבוא; ייבוא חוזר לא מכפיל" : HebQin.name(a) + " לא מותקן",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { HebQin.importWithPreview(SettingsActivity.this); }
                 });
@@ -305,6 +308,25 @@ public class SettingsActivity extends Base {
             }
         });
         buildRoot();
+    }
+
+    /** בחירת אפליקציית הלוח העברי: HebQin, או אחת מהאפליקציות במכשיר (לוחות שנה קודם). */
+    void chooseHebApp() {
+        final java.util.List<String[]> apps = HebQin.candidates(this);
+        String cur = HebQin.pkg(this);
+        String[] names = new String[apps.size() + 1];
+        names[0] = "HebQin (ברירת המחדל)";
+        int sel = HebQin.PKG.equals(cur) ? 0 : -1;
+        for (int i = 0; i < apps.size(); i++) {
+            names[i + 1] = apps.get(i)[0];
+            if (sel < 0 && apps.get(i)[1].equals(cur)) sel = i + 1;
+        }
+        ui.choose("אפליקציית הלוח העברי", names, Math.max(0, sel), new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                Prefs.setHebqinPkg(SettingsActivity.this, i == 0 ? "" : apps.get(i - 1)[1]);
+                rebuild();
+            }
+        });
     }
 
     /** root (רשות): גיבוי והשבתה של HebQin. מוצג רק כש-HebQin מותקן. */

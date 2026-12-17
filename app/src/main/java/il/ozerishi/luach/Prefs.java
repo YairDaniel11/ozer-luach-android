@@ -66,6 +66,10 @@ final class Prefs {
     static boolean widgetNext(Context c) { return sp(c).getBoolean("widget_next", true); }
     static void setWidgetNext(Context c, boolean v) { sp(c).edit().putBoolean("widget_next", v).apply(); }
 
+    /** חבילת אפליקציית הלוח העברי לייבוא (ריק = HebQin). תלוי מכשיר - לא בגיבוי. */
+    static String hebqinPkg(Context c) { return sp(c).getString("hebqin_pkg", ""); }
+    static void setHebqinPkg(Context c, String v) { sp(c).edit().putString("hebqin_pkg", v).apply(); }
+
     static boolean gregMode(Context c) { return sp(c).getBoolean("greg_mode", false); }
     static void setGregMode(Context c, boolean v) { sp(c).edit().putBoolean("greg_mode", v).apply(); }
 

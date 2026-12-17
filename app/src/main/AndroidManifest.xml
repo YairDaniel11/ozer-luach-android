@@ -31,6 +31,11 @@
     <!-- אנדרואיד 11+: לראות את HebQin ולקרוא את ה-Provider שלו (ייבוא) -->
     <queries>
         <package android:name="com.sec.jewishcalendar" />
+        <!-- בחירת אפליקציית לוח עברי בשם אחר (מכשירים שבהם הלוח המקורי שונה) -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <!-- מכשירי מקשים בלי מסך מגע -->
