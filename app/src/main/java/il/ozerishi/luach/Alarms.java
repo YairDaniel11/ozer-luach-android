@@ -236,7 +236,7 @@ final class Alarms {
         }
         // אחת - פותחת את היום של האירוע; כמה - את הלוח
         Intent open = (lines == null ? new Intent(c, DayActivity.class).putExtra(MainActivity.EXTRA_RD, d.occ)
-                : new Intent(c, MainActivity.class))
+                : new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP))
                 .putExtra(EXTRA_SEEN, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;

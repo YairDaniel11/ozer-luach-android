@@ -114,8 +114,7 @@ public class DayActivity extends Base {
                 @Override public void onClick(View v) { EventActivity.open(DayActivity.this, e.id); }
             });
             LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            ui.margins(lp, 0, 2, 0, 2);
-            body.addView(c, lp);
+            body.addView(c, lp); // צמודים, בלי רווח - ההצללה לסירוגין מפרידה
             if (first == null) {
                 first = c;
                 c.setId(View.generateViewId());
@@ -155,8 +154,8 @@ public class DayActivity extends Base {
 
         // זמני היום ולימוד יומי - מאחורי כפתור נפתח (העיר - בהגדרות)
         final Zmanim.City city = Zmanim.city(Prefs.city(this));
-        View toggle = item(body, (showZmanim ? "▴  " : "▾  ") + "זמני היום - " + city.name,
-                showZmanim ? null : "זמנים ולימוד יומי", new View.OnClickListener() {
+        // בלי סימן חץ ובלי שורת משנה: במכשיר הסימן לא מוצג והכותרת נראתה מוזחת
+        View toggle = item(body, "זמני היום ולימוד יומי - " + city.name, null, new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         showZmanim = !showZmanim;
                         focusZmanim = true;
@@ -203,6 +202,11 @@ public class DayActivity extends Base {
                 mins.add(z[Zmanim.TZEIT]);
                 strong.add(true);
             }
+            // חצות הלילה: אמצע הזמן בין השקיעה להנץ של מחר (אחרי 24:00 - נספר מעבר לחצות)
+            int[] zt = Zmanim.of(HebDate.toCalendar(rd + 1), city);
+            names.add("חצות הלילה");
+            mins.add(zt != null ? (z[Zmanim.SHKIA] + 1440 + zt[Zmanim.NETZ]) / 2 : z[Zmanim.CHATZOT] + 720);
+            strong.add(false);
             // היום: הזמן הקרוב שעוד לא עבר - באדום
             int next = -1;
             if (rd == MainActivity.today()) {
@@ -238,12 +242,15 @@ public class DayActivity extends Base {
         return t;
     }
 
+    /** הזמן הקרוב: אדום ברור בכל ערכות הצבע (צבע ה"שגיאה" בערכה הכהה ורדרד). */
+    private static final int NEXT_RED = 0xFFE53935;
+
     private View zman(String name, int minutes, boolean strong, boolean next) {
         LinearLayout r = ui.row();
         r.setPadding(0, ui.dp(3), 0, ui.dp(3));
-        int color = next ? ui.error : strong ? ui.primary : ui.onSurface;
+        int color = next ? NEXT_RED : strong ? ui.primary : ui.onSurface;
         TextView n = ui.text(name, 15, color, strong || next);
-        TextView v = ui.text(Zmanim.hm(minutes), 15, color, true);
+        TextView v = ui.text(Zmanim.hm(minutes % 1440), 15, color, true);
         r.addView(n, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         r.addView(v);
         return r;

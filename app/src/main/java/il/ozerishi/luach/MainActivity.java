@@ -13,7 +13,7 @@ import java.util.Calendar;
 
 /**
  * המסך הראשי: חודש עברי או לועזי, ומתחתיו פרטי היום הנבחר.
- * מקשים: חצים - יום/שבוע (חץ למעלה מהשורה הראשונה - לחצי החודש והשנה), אישור - פתיחת היום, 1/3 - חודש קודם/הבא, 7/9 - שנה קודמת/הבאה,
+ * מקשים: חצים - יום/שבוע (חץ למעלה מהשורה הראשונה - לחצי החודש והשנה), אישור - פתיחת היום, 1/3 - חודש הבא/קודם, 7/9 - שנה קודמת/הבאה,
  * ✱ - היום, # - עברי/לועזי, 0 - קפיצה לתאריך, תפריט - כל הפעולות.
  */
 public class MainActivity extends Base implements MonthView.Listener {
@@ -327,8 +327,8 @@ public class MainActivity extends Base implements MonthView.Listener {
 
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
         switch (keyCode) {
-            case KeyEvent.KEYCODE_1: shiftMonth(-1); return true;
-            case KeyEvent.KEYCODE_3: shiftMonth(1); return true;
+            case KeyEvent.KEYCODE_1: shiftMonth(1); return true;
+            case KeyEvent.KEYCODE_3: shiftMonth(-1); return true;
             case KeyEvent.KEYCODE_7: shiftYear(-1); return true;
             case KeyEvent.KEYCODE_9: shiftYear(1); return true;
             case KeyEvent.KEYCODE_STAR: go(today()); return true;

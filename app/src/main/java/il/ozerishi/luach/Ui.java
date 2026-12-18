@@ -159,11 +159,9 @@ final class Ui {
     /** שורת אירוע בסגנון המקור: מלבן ברוחב מלא; המודגש בצבע ההדגשה (כתום במקור), השאר עם קו מפריד. */
     LinearLayout eventCard(boolean hl) {
         LinearLayout l = column();
-        GradientDrawable normal = new GradientDrawable();
-        normal.setColor(hl ? accent : surface);
-        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new Drawable[]{
-                new ColorDrawable(outline), normal});
-        ld.setLayerInset(1, 0, 0, 0, hl ? 0 : 1);
+        // בלי קו מתאר: בין שני אירועים הוא נראה כפס כהה (ההצללה לסירוגין מפרידה ביניהם)
+        GradientDrawable ld = new GradientDrawable();
+        ld.setColor(hl ? accent : surface);
         StateListDrawable s = new StateListDrawable();
         GradientDrawable focused = new GradientDrawable();
         focused.setColor(hl ? accent : surfaceContainer);
@@ -776,6 +774,8 @@ final class Ui {
         /** הקלדת ספרות (רק בשעת התראה - הזנה חופשית); next - אחרי ערך מלא עוברים לגלגל הבא. */
         boolean typing;
         Runnable next;
+        /** בקצוות השורה: חץ שמאלה/ימינה עובר לכפתורים למטה (חץ למטה מגלגל ולא יוצא מהגלגל). */
+        View leftTarget, rightTarget;
         private int typed = -1;
 
         Wheel() {
@@ -794,6 +794,8 @@ final class Ui {
                     if (k == android.view.KeyEvent.KEYCODE_DPAD_UP) { step(1); return true; }
                     if (k == android.view.KeyEvent.KEYCODE_DPAD_DOWN) { step(-1); return true; }
                     if (k == android.view.KeyEvent.KEYCODE_POUND && toggle != null) { toggle.run(); return true; }
+                    if (k == android.view.KeyEvent.KEYCODE_DPAD_LEFT && leftTarget != null) { leftTarget.requestFocus(); return true; }
+                    if (k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT && rightTarget != null) { rightTarget.requestFocus(); return true; }
                     if (typing && k >= android.view.KeyEvent.KEYCODE_0 && k <= android.view.KeyEvent.KEYCODE_9) {
                         type(k - android.view.KeyEvent.KEYCODE_0);
                         return true;
@@ -919,6 +921,7 @@ final class Ui {
         cancel.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { d.cancel(); }
         });
+        // הכפתור האמצעי (למשל "כל היום") בשורה משלו - במסך צר הוא נחתך בשלישייה
         if (middleLabel != null) {
             TextView mid = tonal(middleLabel);
             mid.setOnClickListener(new View.OnClickListener() {
@@ -927,10 +930,12 @@ final class Ui {
                     if (middle != null) middle.run();
                 }
             });
-            inner.addView(trio(ok, mid, cancel));
-        } else {
-            inner.addView(pair(ok, cancel));
+            inner.addView(single(mid));
         }
+        inner.addView(pair(ok, cancel));
+        // השעות משמאל, הדקות מימין: שמאלה מהשעות - "בוצע", ימינה מהדקות - "ביטול"
+        h.leftTarget = ok;
+        m.rightTarget = cancel;
         d.show();
         h.value.requestFocus();
         return d;
@@ -1058,6 +1063,9 @@ final class Ui {
             @Override public void onClick(View v) { toggle.run(); }
         });
         inner.addView(trio(ok, mode, cancel));
+        // השורה מימין לשמאל: היום מימין, השנה משמאל
+        yr.leftTarget = ok;
+        day.rightTarget = cancel;
         d.show();
         day.value.requestFocus();
         return d;

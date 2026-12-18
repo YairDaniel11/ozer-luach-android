@@ -24,6 +24,7 @@ public class EventActivity extends Base {
     private boolean isNew;
     private LinearLayout form;
     private EditText title, note;
+    private TextView saveBtn;
     /** האירוע כפי שנפתח - כדי לשאול לפני יציאה בלי שמירה. */
     private Event orig;
 
@@ -58,6 +59,20 @@ public class EventActivity extends Base {
                         @Override public void onBackInvoked() { leave(); }
                     });
         }
+    }
+
+    /** חץ שמאלה או ימינה בשורות הטופס - ישר לכפתור השמירה למטה, בלי לגלול את כל ההגדרות. בשדה כתיבה - אחרי שהסמן הגיע לקצה. */
+    @Override public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {
+        if ((keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT || keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+                && saveBtn != null) {
+            View f = getCurrentFocus();
+            // מגיע לכאן רק מה שהשדה לא השתמש בו: בשדה כתיבה - כשהסמן כבר בקצה
+            if (f != null && f != saveBtn && f.getParent() == form) {
+                saveBtn.requestFocus();
+                return true;
+            }
+        }
+        return super.onKeyDown(keyCode, event);
     }
 
     @Override public void onBackPressed() {
@@ -142,6 +157,7 @@ public class EventActivity extends Base {
         // שמירה משמאל, ביטול מימין, ובאירוע קיים - מחיקה באמצע; שווה בשווה על כל הרוחב
         TextView save = ui.filled("שמירה");
         save.setId(View.generateViewId());
+        saveBtn = save;
         // מהשורה האחרונה למטה - ישר לשמירה (ולא לביטול שבצד)
         last.setNextFocusDownId(save.getId());
         save.setOnClickListener(new View.OnClickListener() {
@@ -284,15 +300,16 @@ public class EventActivity extends Base {
         item(inner, "שעה", e.time < 0 ? "כל היום" : Event.timeText(e.time), new View.OnClickListener() {
             @Override public void onClick(View v) {
                 dlg[0].dismiss();
+                // אחרי בחירת השעה - חוזרים לעריכת האירוע (לשמירה), לא לתפריט הקטן
                 android.app.Dialog c = ui.timePicker("שעה", e.time, "כל היום", new Ui.OnTime() {
                     @Override public void on(int minutes) {
                         e.time = minutes;
-                        backToOptions();
+                        rebuild();
                     }
                 }, new Runnable() {
                     @Override public void run() {
                         e.time = -1;
-                        backToOptions();
+                        rebuild();
                     }
                 });
                 c.setOnCancelListener(reopen);
