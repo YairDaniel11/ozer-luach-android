@@ -17,7 +17,9 @@ import java.util.List;
  * מקשים: # - החלפת סינון, 2 - אירוע חדש.
  */
 public class ListActivity extends Base {
-    private static final String[] FILTERS = {"כל האירועים", "ימי זיכרון", "ימי הולדת", "אירועים אחרים"};
+    /** 0 = הכול; אחר כך לפי סוג (Event.KIND_*, באותו סדר). */
+    private static final String[] FILTERS = {"כל האירועים", "אירועים כלליים", "ימי זיכרון", "ימי הולדת", "ימי נישואין",
+            "פגישות", "תורים", "תשלומים", "משימות", "סוגים אחרים"};
     private int filter;
     private boolean byName;
     private LinearLayout list;
@@ -43,15 +45,29 @@ public class ListActivity extends Base {
     }
 
     private boolean matches(Event e) {
-        switch (filter) {
-            case 1: return e.kind == Event.YAHRZEIT;
-            case 2: return e.kind == Event.BIRTHDAY;
-            case 3: return e.kind == Event.GENERAL;
-            default: return true;
-        }
+        return filter == 0 || e.kind == filter - 1;
     }
 
+    /** בונה מחדש ומחזיר את המיקוד לאותה שורה (אותו אירוע, או אותו מקום אם נמחק), כדי שלא יקפוץ לראש המסך. */
     private void build() {
+        View f = getCurrentFocus();
+        int idx = f != null ? list.indexOfChild(f) : -1;
+        Object tag = idx >= 0 ? f.getTag() : null;
+        fill();
+        View target = null;
+        if (tag != null) {
+            for (int i = 0; i < list.getChildCount(); i++) {
+                if (tag.equals(list.getChildAt(i).getTag())) target = list.getChildAt(i);
+            }
+        }
+        if (target == null && idx >= 0 && list.getChildCount() > 0) target = list.getChildAt(Math.min(idx, list.getChildCount() - 1));
+        // כניסה ראשונה: על האירוע הראשון (שורה 0 היא המיון)
+        if (target == null && f == null && list.getChildCount() > 1) target = list.getChildAt(1);
+        if (target != null && !target.isFocusable()) target = list.getChildAt(0); // שורת "אין אירועים" - למיון
+        if (target != null) target.requestFocus();
+    }
+
+    private void fill() {
         list.removeAllViews();
         final long today = MainActivity.today();
         Rules.Settings s = Prefs.rules(this);
@@ -76,7 +92,8 @@ public class ListActivity extends Base {
                     }
                 });
         if (all.isEmpty()) {
-            item(list, "אין אירועים", "להוספה: הכפתור +, או 2 במקשים", null);
+            if (filter == 0) item(list, "אין אירועים", "להוספה: הכפתור +, או 2 במקשים", null);
+            else item(list, "אין אירועים מהסוג הזה", "סינון אחר: הכפתור \"סינון\", או # במקשים", null);
             return;
         }
         for (final Event e : all) {
@@ -89,7 +106,7 @@ public class ListActivity extends Base {
             String sub = e.dateText() + (n >= 0 ? " · " + when + " (" + DayInfo.greg(n) + ")" : " · " + when);
             item(list, n >= 0 ? Rules.label(e, n) : e.title, sub, new View.OnClickListener() {
                 @Override public void onClick(View v) { EventActivity.open(ListActivity.this, e.id); }
-            });
+            }).setTag(e.id);
         }
     }
 

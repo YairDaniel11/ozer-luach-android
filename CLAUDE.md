@@ -23,9 +23,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `Limud` (טהור, `LimudTest`) - דף יומי ירושלמי (וילנה) ומשנה יומית, לפי hebcal-learning; מוצגים ב-`DayActivity` מתחת לזמני היום. הרמב"ם היומי הוסר (לבקשת המשתמש).
 - `DayInfo` - פונקציות טהורות מעל `Holidays`/`Parasha` (נבדקו מול hebcal בעוזר); `DayInfoTest`.
 - `SettingsActivity` - שורות בחירה (`ui.choose`/`ui.pick`), נבנה מחדש אחרי כל שינוי.
-- אירועים: `Event` (מודל; קודי `type` = מספרי `_recurrence` של HebQin; `hm` 1-12 קבוע, 6 = אדר סתם, 13/14 = אדר א'/ב'), `Rules` (מופעים, טהור; כללי אדר/יום ל' מ-`Prefs.rules`), `Store` (SQLite + מטמון; `Store.changed` = תזכורות + וידג'ט + גיבוי אוטומטי), `EventActivity` (עורך), `ListActivity`.
+- אירועים: `Event` (מודל; קודי `type` = מספרי `_recurrence` של HebQin; `hm` 1-12 קבוע, 6 = אדר סתם, 13/14 = אדר א'/ב'), `Rules` (מופעים, טהור; כללי אדר/יום ל' מ-`Prefs.rules`), `Store` (SQLite + מטמון; `Store.changed` = תזכורות + וידג'ט + גיבוי אוטומטי), `EventActivity` (עורך), `ListActivity`. סוגים: `Event.KIND_*` (כולל `OTHER` עם `kindName` חופשי); `annual()` = זיכרון/הולדת/נישואין (שנתי עברי כברירת מחדל). `remindMin` = שעת התראה לאירוע (-1 = שעות ההגדרות). מסד הנתונים בגרסה 2 (`remind_min`, `kind_name` נוספו ב-ALTER TABLE). כל התזכורות בהתראה אחת (`Alarms.notify`, רשימה ב-`luach_notify` שמתנקה בפתיחה/סגירה).
 - `Alarms` - התראה אחת ב-AlarmManager לתזכורת הבאה; `lastFired` משלים מה שהוחמץ (עד 12 שעות). `Receiver` גם לאתחול/שינוי שעה/עדכון.
-- `Backup` (+`Json` משלנו) - `Ozer/luach-backup.json`, שחזור במיזוג לפי `uid`.
+- `Backup` (+`Json` משלנו) - `Ozer/luach-backup.json`, שחזור במיזוג לפי `uid`. כותרת, גיבוי קודם (`luach-backup.prev.json`; השם הישן `luach-backup-prev.json` עדיין נקרא) ודחיית קובץ זר/גרסה חדשה - `BackupFormat` (משותף לכל האפליקציות). `SharedBackup` - עותק ב-Documents/Ozer באנדרואיד 10+, ושחזור מקובץ דרך בוחר הקבצים.
 - `HebQin` - ייבוא מה-Provider שלו בלי root (`uid = hebqin-<_id>`); `Ics` - ייצוא RFC 5545 (חזרה עברית נפרסת); `SysCal` - לוח מקומי נפרד ביומן המערכת; `Widget`.
 - `LinkCore` (טהור, `LinkTest`) + `LinkProvider` - ממשק החיבור, `docs/link.md`. שינוי שובר = `api` עולה, ולעדכן את README ואת העוזר.
 - `Root` - רשות: su -> גיבוי `/data/data/com.sec.jewishcalendar` ל-`Ozer/originals/`, ורק אם הצליח `pm disable-user`; `pm enable` להחזרה.
@@ -36,7 +36,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - ימים מחוץ לחודש המוצג - באפור (`Ui.calOutText`).
 - **אישור/המשך/שמירה - תמיד בצד שמאל. ביטול/חזרה - תמיד בצד ימין.**
 - **בכל מסכי האישור הכפתורים מתחלקים שווה בשווה על כל רוחב החלון** - גם כפתור יחיד (סגירה/ביטול/חזרה) נמתח על כל הרוחב.
-- הכול דרך `Ui`: `pair(ok, cancel)` (חצי-חצי), `trio(ok, middle, cancel)` (שליש-שליש, למשל מחיקה באמצע בעורך), `single(b)`. השורה RTL, לכן הכפתור שנוסף ראשון מופיע מימין. אסור לבנות שורת כפתורים ידנית. רשימות בחירה (`choose`/`pick`) מסתיימות בכפתור "חזרה". כאן `Ui` שונה מהעוזר.
+- הכול דרך `Ui`: `pair(ok, cancel)` (חצי-חצי), `trio(ok, middle, cancel)` (שליש-שליש, למשל מחיקה באמצע בעורך), `single(b)`. השורה נבנית משמאל לימין (LTR קבוע, כדי שהסדר יהיה נכון גם באנדרואיד 4.4, שבו אין כיוון RTL). אסור לבנות שורת כפתורים ידנית. רשימות בחירה (`choose`/`pick`) מסתיימות בכפתור "חזרה". כאן `Ui` שונה מהעוזר.
 
 ## מראה (בחירת המשתמש: "אפשרות א - נאמן למקור" ב-`design/options.html`)
 - כמעט אחד לאחד כמו הלוח המקורי, כדי שמשתמש ותיק ירגיש בבית: כל המסך הראשי בצבע הלוח (`calGrid`), פס ניווט עם חצים (שנה/חודש) והחודש באמצע, משבצות מרובעות עם קווים (`calLine`), תאריך גדול במרכז עם צל, משולש כתום בפינה ליום עם אירוע, צבעי ימים (שבת אדום, שישי כחול, חג/חנוכה סגול, ר"ח), ומתחת - תיאור היום במרכז ("א' ר"ח, ו' חנוכה, ל' כסלו תשפ"ז," ובשורה הבאה 10/12/2026). תפריט אריחים צמוד לתחתית (`Ui.tiles`), שורות אירוע מלבניות (הראשונה בצבע ההדגשה), כפתורים בפינות כמעט ישרות.
@@ -49,3 +49,5 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `ContentProvider.call()` לא נבדק מול `android:permission` של ה-provider - לבדוק ידנית (`checkCallingPermission`).
 - קוד HebQin המפוענח קנייני: רק לעיון בהתנהגות ובמבנה הנתונים, לעולם לא להעתיק למאגר.
 - הכרעות הלכתיות (כלל אדר בשנה מעוברת, יום ל' בחודש חסר, לידה/פטירה אחרי השקיעה) - הגדרות עם ברירת מחדל ניטרלית ("בשני האדרים"/"בשני הימים"), ובממשק כתוב שההכרעה של המשתמש.
+
+- קוד משותף (תאריך עברי, זמני היום, חגים, גיבוי, PrivateCopy): מקור האמת הוא המאגר ozer-common. לא לשנות עותק כאן לבד: לתקן שם ולהריץ `java tools/DriftCheck.java <ozer-common> <המאגר הזה> --sync`. ה-CI בודק שאין סטייה.

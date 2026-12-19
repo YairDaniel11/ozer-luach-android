@@ -13,7 +13,7 @@ import java.util.Calendar;
 
 /**
  * המסך הראשי: חודש עברי או לועזי, ומתחתיו פרטי היום הנבחר.
- * מקשים: חצים - יום/שבוע (חץ למעלה מהשורה הראשונה - לחצי החודש והשנה), אישור - פתיחת היום, 1/3 - חודש קודם/הבא, 7/9 - שנה קודמת/הבאה,
+ * מקשים: חצים - יום/שבוע (חץ למעלה מהשורה הראשונה - לחצי החודש והשנה), אישור - פתיחת היום, 1/3 - חודש הבא/קודם, 7/9 - שנה הבאה/קודמת,
  * ✱ - היום, # - עברי/לועזי, 0 - קפיצה לתאריך, תפריט - כל הפעולות.
  */
 public class MainActivity extends Base implements MonthView.Listener {
@@ -46,8 +46,9 @@ public class MainActivity extends Base implements MonthView.Listener {
         title.setFocusable(true);
         title.setClickable(true);
         title.setBackgroundDrawable(ui.ghost(14));
+        // לחיצה על החודש: קפיצה לחודש/שנה אחרים (בלוח עברי - תאריך עברי, בלועזי - לועזי)
         title.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { menu(); }
+            @Override public void onClick(View v) { jump(); }
         });
         subtitle = ui.text("", 11, ui.calNavText, false);
         subtitle.setVisibility(View.GONE); // במקור - רק החודש והשנה
@@ -74,6 +75,7 @@ public class MainActivity extends Base implements MonthView.Listener {
         // תיאור היום הנבחר במרכז, מתחת ללוח (כמו במקור)
         ScrollView sv = new ScrollView(this);
         sv.setFocusable(false);
+        sv.setVerticalScrollBarEnabled(false); // בלי פס גלילה בצד האירועים של היום
         info = ui.text("", 18, ui.calText, false);
         info.setGravity(android.view.Gravity.CENTER);
         if (ui.calShadow) info.setShadowLayer(ui.dp(1), 0, ui.dp(1), 0xFF333333);
@@ -223,6 +225,8 @@ public class MainActivity extends Base implements MonthView.Listener {
     private View arrow(boolean left, boolean dbl, final Runnable r) {
         Arrow t = new Arrow(this, left, dbl, ui.calNavText);
         t.setId(View.generateViewId());
+        // לקורא מסך (TalkBack): החץ מצויר ואין בו טקסט. ב-RTL ימין = אחורה, שמאל = קדימה
+        t.setContentDescription(dbl ? (left ? "שנה הבאה" : "שנה קודמת") : (left ? "חודש הבא" : "חודש קודם"));
         t.setBackgroundDrawable(ui.ghost(14));
         t.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { r.run(); }
@@ -323,10 +327,10 @@ public class MainActivity extends Base implements MonthView.Listener {
 
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
         switch (keyCode) {
-            case KeyEvent.KEYCODE_1: shiftMonth(-1); return true;
-            case KeyEvent.KEYCODE_3: shiftMonth(1); return true;
-            case KeyEvent.KEYCODE_7: shiftYear(-1); return true;
-            case KeyEvent.KEYCODE_9: shiftYear(1); return true;
+            case KeyEvent.KEYCODE_1: shiftMonth(1); return true;
+            case KeyEvent.KEYCODE_3: shiftMonth(-1); return true;
+            case KeyEvent.KEYCODE_7: shiftYear(1); return true;
+            case KeyEvent.KEYCODE_9: shiftYear(-1); return true;
             case KeyEvent.KEYCODE_STAR: go(today()); return true;
             case KeyEvent.KEYCODE_POUND: toggleMode(); return true;
             case KeyEvent.KEYCODE_0: jump(); return true;

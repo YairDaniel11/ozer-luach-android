@@ -77,6 +77,30 @@ public class Widget extends AppWidgetProvider {
         return new String[]{d.heb.toString(), day, next};
     }
 
+    /** רקעים לבחירה בהגדרות (Prefs.WIDGET_BG_NAMES), וצבעי הכתב לכל אחד: {תאריך, יום, אירוע}. */
+    private static final int[] BG = {R.drawable.widget_bg, R.drawable.widget_bg_black, R.drawable.widget_bg_light,
+            R.drawable.widget_bg_none, R.drawable.widget_bg_none};
+    private static final int[][] FG = {
+            {0xFFFFFFFF, 0xDDFFFFFF, 0xFFFFD38A},
+            {0xFFFFFFFF, 0xDDFFFFFF, 0xFFFFD38A},
+            {0xFF1B3A6B, 0xFF444444, 0xFFB3261E},
+            {0xFFFFFFFF, 0xEEFFFFFF, 0xFFFFD38A},
+            {0xFF1B1B1F, 0xFF333333, 0xFFB3261E}};
+    /** גודל הכתב (sp) לכל גודל בהגדרות: {תאריך, שורות}. */
+    private static final int[][] SIZE = {{15, 11}, {18, 13}, {22, 16}, {26, 19}};
+
+    private static void style(Context c, RemoteViews v, boolean hasNext) {
+        int bg = Prefs.widgetBg(c), sz = Prefs.widgetSize(c);
+        v.setInt(R.id.widget_root, "setBackgroundResource", BG[bg]);
+        v.setTextColor(R.id.w_heb, FG[bg][0]);
+        v.setTextColor(R.id.w_day, FG[bg][1]);
+        v.setTextColor(R.id.w_next, FG[bg][2]);
+        v.setTextViewTextSize(R.id.w_heb, android.util.TypedValue.COMPLEX_UNIT_SP, SIZE[sz][0]);
+        v.setTextViewTextSize(R.id.w_day, android.util.TypedValue.COMPLEX_UNIT_SP, SIZE[sz][1]);
+        v.setTextViewTextSize(R.id.w_next, android.util.TypedValue.COMPLEX_UNIT_SP, SIZE[sz][1]);
+        v.setViewVisibility(R.id.w_next, hasNext && Prefs.widgetNext(c) ? android.view.View.VISIBLE : android.view.View.GONE);
+    }
+
     static void updateAll(Context c) {
         try {
             AppWidgetManager m = AppWidgetManager.getInstance(c);
@@ -88,6 +112,7 @@ public class Widget extends AppWidgetProvider {
             v.setTextViewText(R.id.w_heb, t[0]);
             v.setTextViewText(R.id.w_day, t[1]);
             v.setTextViewText(R.id.w_next, t[2]);
+            style(c, v, t[2].length() > 0);
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
             Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

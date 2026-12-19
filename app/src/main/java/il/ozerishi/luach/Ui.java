@@ -159,11 +159,9 @@ final class Ui {
     /** שורת אירוע בסגנון המקור: מלבן ברוחב מלא; המודגש בצבע ההדגשה (כתום במקור), השאר עם קו מפריד. */
     LinearLayout eventCard(boolean hl) {
         LinearLayout l = column();
-        GradientDrawable normal = new GradientDrawable();
-        normal.setColor(hl ? accent : surface);
-        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new Drawable[]{
-                new ColorDrawable(outline), normal});
-        ld.setLayerInset(1, 0, 0, 0, hl ? 0 : 1);
+        // בלי קו מתאר: בין שני אירועים הוא נראה כפס כהה (ההצללה לסירוגין מפרידה ביניהם)
+        GradientDrawable ld = new GradientDrawable();
+        ld.setColor(hl ? accent : surface);
         StateListDrawable s = new StateListDrawable();
         GradientDrawable focused = new GradientDrawable();
         focused.setColor(hl ? accent : surfaceContainer);
@@ -578,16 +576,17 @@ final class Ui {
 
     /**
      * שורות כפתורים (כלל קבוע מהמשתמש, בכל המסכים): הכפתורים מתחלקים שווה בשווה על כל רוחב החלון;
-     * אישור/המשך/שמירה תמיד משמאל, ביטול/חזרה תמיד מימין. השורה RTL, ולכן הכפתור שנוסף ראשון מופיע מימין.
+     * אישור/המשך/שמירה תמיד משמאל, ביטול/חזרה תמיד מימין. השורה נבנית משמאל לימין (LTR קבוע), כדי שהסדר
+     * יהיה נכון גם באנדרואיד 4.4, שבו אי אפשר לקבוע כיוון RTL והשורה תמיד משמאל לימין.
      * (שינוי מהעוזר: שם האישור היה מימין והכפתורים ברוחב התוכן.)
      */
     LinearLayout pair(TextView ok, TextView cancel) {
-        return buttons(cancel, ok);
+        return buttons(ok, cancel);
     }
 
     /** שלושה כפתורים: אישור משמאל, פעולה נוספת (למשל מחיקה) באמצע, ביטול מימין - שליש כל אחד. */
     LinearLayout trio(TextView ok, TextView middle, TextView cancel) {
-        return buttons(cancel, middle, ok);
+        return buttons(ok, middle, cancel);
     }
 
     /** כפתור יחיד (סגירה/ביטול/חזרה) - על כל רוחב החלון. */
@@ -595,12 +594,12 @@ final class Ui {
         return buttons(b);
     }
 
-    /** מימין לשמאל, כל כפתור באותו רוחב. */
-    private LinearLayout buttons(TextView... rightToLeft) {
+    /** משמאל לימין, כל כפתור באותו רוחב. */
+    private LinearLayout buttons(TextView... leftToRight) {
         LinearLayout row = row();
-        if (Build.VERSION.SDK_INT >= 17) row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        if (Build.VERSION.SDK_INT >= 17) row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         row.setPadding(dp(12), dp(4), dp(12), dp(4));
-        for (TextView b : rightToLeft) {
+        for (TextView b : leftToRight) {
             LinearLayout.LayoutParams l = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
             l.setMargins(dp(4), 0, dp(4), 0);
             b.setGravity(Gravity.CENTER);
@@ -772,6 +771,12 @@ final class Ui {
         int min, max, val;
         String[] labels;
         Runnable change, confirm, toggle;
+        /** הקלדת ספרות (רק בשעת התראה - הזנה חופשית); next - אחרי ערך מלא עוברים לגלגל הבא. */
+        boolean typing;
+        Runnable next;
+        /** בקצוות השורה: חץ שמאלה/ימינה עובר לכפתורים למטה (חץ למטה מגלגל ולא יוצא מהגלגל). */
+        View leftTarget, rightTarget;
+        private int typed = -1;
 
         Wheel() {
             TextView plus = tonal("+");
@@ -789,11 +794,22 @@ final class Ui {
                     if (k == android.view.KeyEvent.KEYCODE_DPAD_UP) { step(1); return true; }
                     if (k == android.view.KeyEvent.KEYCODE_DPAD_DOWN) { step(-1); return true; }
                     if (k == android.view.KeyEvent.KEYCODE_POUND && toggle != null) { toggle.run(); return true; }
+                    if (k == android.view.KeyEvent.KEYCODE_DPAD_LEFT && leftTarget != null) { leftTarget.requestFocus(); return true; }
+                    if (k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT && rightTarget != null) { rightTarget.requestFocus(); return true; }
+                    if (typing && k >= android.view.KeyEvent.KEYCODE_0 && k <= android.view.KeyEvent.KEYCODE_9) {
+                        type(k - android.view.KeyEvent.KEYCODE_0);
+                        return true;
+                    }
                     if ((k == android.view.KeyEvent.KEYCODE_DPAD_CENTER || k == android.view.KeyEvent.KEYCODE_ENTER) && confirm != null) {
                         confirm.run();
                         return true;
                     }
                     return super.onKeyDown(k, e);
+                }
+
+                @Override protected void onFocusChanged(boolean f, int dir, android.graphics.Rect r) {
+                    super.onFocusChanged(f, dir, r);
+                    typed = -1;
                 }
             };
             value.setTextColor(onSurface);
@@ -823,7 +839,20 @@ final class Ui {
             value.setText(labels != null ? labels[val - min] : String.valueOf(val));
         }
 
+        /** ספרה שהוקלדה: "2" ואז "0" = 20; כשאי אפשר להוסיף עוד ספרה - עוברים לגלגל הבא. */
+        void type(int d) {
+            boolean add = typed >= 0 && typed * 10 + d <= max;
+            int v = add ? typed * 10 + d : d;
+            boolean full = add || v * 10 > max;
+            typed = full ? -1 : v;
+            val = Math.max(min, Math.min(max, v));
+            show();
+            if (change != null) change.run();
+            if (full && next != null) next.run();
+        }
+
         void step(int d) {
+            typed = -1;
             val += d;
             if (val > max) val = min;
             if (val < min) val = max;
@@ -841,6 +870,11 @@ final class Ui {
      * (למשל "כל היום"). minutes < 0 - מתחילים מ-8:00.
      */
     Dialog timePicker(String title, int minutes, String middleLabel, final OnTime cb, final Runnable middle) {
+        return timePicker(title, minutes, middleLabel, cb, middle, false);
+    }
+
+    /** free - אפשר גם להקליד את השעה בספרות (לשעת התראה). */
+    Dialog timePicker(String title, int minutes, String middleLabel, final OnTime cb, final Runnable middle, boolean free) {
         if (minutes < 0) minutes = 480;
         LinearLayout inner = column();
         final Wheel h = new Wheel(), m = new Wheel();
@@ -858,7 +892,15 @@ final class Ui {
         row.addView(colon);
         row.addView(m.box, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         inner.addView(row);
-        TextView hint = text("חצים למעלה/למטה - גלילה · אישור - בוצע", 12, onSurfaceVariant, false);
+        if (free) {
+            h.typing = true;
+            m.typing = true;
+            h.next = new Runnable() {
+                @Override public void run() { m.value.requestFocus(); }
+            };
+        }
+        TextView hint = text(free ? "ספרות - הקלדת השעה · חצים - גלילה · אישור - בוצע"
+                : "חצים למעלה/למטה - גלילה · אישור - בוצע", 12, onSurfaceVariant, false);
         hint.setGravity(Gravity.CENTER);
         hint.setPadding(dp(8), dp(8), dp(8), dp(4));
         inner.addView(hint);
@@ -879,6 +921,7 @@ final class Ui {
         cancel.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { d.cancel(); }
         });
+        // הכפתור האמצעי (למשל "כל היום") בשורה משלו - במסך צר הוא נחתך בשלישייה
         if (middleLabel != null) {
             TextView mid = tonal(middleLabel);
             mid.setOnClickListener(new View.OnClickListener() {
@@ -887,10 +930,12 @@ final class Ui {
                     if (middle != null) middle.run();
                 }
             });
-            inner.addView(trio(ok, mid, cancel));
-        } else {
-            inner.addView(pair(ok, cancel));
+            inner.addView(single(mid));
         }
+        inner.addView(pair(ok, cancel));
+        // השעות משמאל, הדקות מימין: שמאלה מהשעות - "בוצע", ימינה מהדקות - "ביטול"
+        h.leftTarget = ok;
+        m.rightTarget = cancel;
         d.show();
         h.value.requestFocus();
         return d;
@@ -1018,6 +1063,9 @@ final class Ui {
             @Override public void onClick(View v) { toggle.run(); }
         });
         inner.addView(trio(ok, mode, cancel));
+        // השורה מימין לשמאל: היום מימין, השנה משמאל
+        yr.leftTarget = ok;
+        day.rightTarget = cancel;
         d.show();
         day.value.requestFocus();
         return d;

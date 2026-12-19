@@ -65,4 +65,29 @@ public class AlarmsTest {
         e.time = 7 * 60;
         assertEquals(Alarms.moment(X, 360), Alarms.at(e, X, Event.R_MORNING, t));
     }
+
+    /** שעת התראה שנבחרה לאירוע גוברת על שעות ההגדרות: ביום, יום לפני ושבוע לפני - באותה שעה. */
+    @Test public void eventRemindTime() {
+        Alarms.Times t = new Alarms.Times(480, 1080, Zmanim.CITIES[0]);
+        Event e = once(Event.R_MORNING | Event.R_EVENING | Event.R_WEEK);
+        e.remindMin = 20 * 60 + 30;
+        assertEquals(Alarms.moment(X, 1230), Alarms.at(e, X, Event.R_MORNING, t));
+        assertEquals(Alarms.moment(X - 1, 1230), Alarms.at(e, X, Event.R_EVENING, t));
+        assertEquals(Alarms.moment(X - 7, 1230), Alarms.at(e, X, Event.R_WEEK, t));
+    }
+
+    /** סוג חופשי ושעת התראה עוברים בגיבוי. */
+    @Test public void newFieldsInBackup() {
+        Event e = once(Event.R_MORNING);
+        e.kind = Event.OTHER;
+        e.kindName = "חוג";
+        e.remindMin = 7 * 60 + 5;
+        Event b = Event.fromMap(e.toMap());
+        assertEquals(Event.OTHER, b.kind);
+        assertEquals("חוג", b.kindLabel());
+        assertEquals(425, b.remindMin);
+        Event c = once(Event.R_MORNING);
+        assertEquals(-1, Event.fromMap(c.toMap()).remindMin);
+        assertTrue(!c.annual());
+    }
 }

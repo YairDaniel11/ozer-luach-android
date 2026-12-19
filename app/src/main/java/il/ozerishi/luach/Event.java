@@ -17,9 +17,12 @@ final class Event {
     /** שמות לממשק החיבור ולגיבוי. */
     static final String[] TYPE_KEYS = {"once", "daily", "weekly", "greg_monthly", "heb_monthly", "greg_yearly", "heb_yearly"};
 
-    static final int GENERAL = 0, YAHRZEIT = 1, BIRTHDAY = 2;
-    static final String[] KIND_NAMES = {"אירוע", "יום זיכרון", "יום הולדת"};
-    static final String[] KIND_KEYS = {"general", "yahrzeit", "birthday"};
+    static final int GENERAL = 0, YAHRZEIT = 1, BIRTHDAY = 2, ANNIVERSARY = 3, MEETING = 4, APPOINTMENT = 5,
+            PAYMENT = 6, TASK = 7, OTHER = 8;
+    static final String[] KIND_NAMES = {"אירוע", "יום זיכרון", "יום הולדת", "יום נישואין", "פגישה", "תור",
+            "תשלום", "משימה", "סוג אחר"};
+    static final String[] KIND_KEYS = {"general", "yahrzeit", "birthday", "anniversary", "meeting", "appointment",
+            "payment", "task", "other"};
 
     /** התראות (מסכה): בבוקר היום, בערב שלפני, שבוע לפני. */
     static final int R_MORNING = 1, R_EVENING = 2, R_WEEK = 4;
@@ -44,6 +47,10 @@ final class Event {
     /** שעה בדקות מחצות, או -1 = כל היום. */
     int time = -1;
     int remind;
+    /** שעת ההתראה בדקות מחצות, או -1 = לפי ההגדרות (בוקר / ערב שלפני). */
+    int remindMin = -1;
+    /** שם הסוג כשהסוג "סוג אחר" (נכתב בידי המשתמש). */
+    String kindName = "";
     String note = "";
     long created, updated;
     /** מקור: user / hebqin / link / backup. */
@@ -62,11 +69,24 @@ final class Event {
         e.afterSunset = afterSunset;
         e.time = time;
         e.remind = remind;
+        e.remindMin = remindMin;
+        e.kindName = kindName;
         e.note = note;
         e.created = created;
         e.updated = updated;
         e.source = source;
         return e;
+    }
+
+    /** אירוע שנתי מטבעו (זיכרון, הולדת, נישואין): כברירת מחדל שנתי עברי, עם שאלת "אחרי השקיעה". */
+    boolean annual() {
+        return kind == YAHRZEIT || kind == BIRTHDAY || kind == ANNIVERSARY;
+    }
+
+    /** שם הסוג לתצוגה ("סוג אחר" - השם שהמשתמש כתב). */
+    String kindLabel() {
+        if (kind == OTHER && kindName.trim().length() > 0) return kindName.trim();
+        return KIND_NAMES[kind];
     }
 
     boolean hebrew() {
@@ -180,6 +200,8 @@ final class Event {
         m.put("after_sunset", afterSunset);
         m.put("time", time < 0 ? null : timeText(time));
         m.put("remind", remindKeys(remind));
+        if (remindMin >= 0) m.put("remind_time", timeText(remindMin));
+        m.put("kind_name", kindName);
         m.put("note", note);
         m.put("created", created);
         m.put("updated", updated);
@@ -207,6 +229,9 @@ final class Event {
         int time = parseTime(str(m.get("time")));
         e.time = time < 0 ? -1 : time;
         e.remind = parseRemind(str(m.get("remind")));
+        int rt = parseTime(str(m.get("remind_time")));
+        e.remindMin = rt < 0 ? -1 : rt;
+        e.kindName = str(m.get("kind_name"));
         e.note = str(m.get("note"));
         e.created = lnum(m.get("created"), 0);
         e.updated = lnum(m.get("updated"), 0);
