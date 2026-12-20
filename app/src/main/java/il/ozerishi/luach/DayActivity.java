@@ -224,16 +224,36 @@ public class DayActivity extends Base {
             body.addView(note);
         }
 
-        // לימוד יומי: דף יומי בבלי, דף יומי ירושלמי, משנה יומית
+        // לימוד יומי - כמו בעוזר: דף יומי, עמוד יומי ודף יומי בהלכה (דרשו), ירושלמי, משנה יומית, רמב"ם, תהלים
         body.addView(ui.section("לימוד יומי"));
         StringBuilder learn = new StringBuilder();
         int[] daf = DafYomi.of(rd);
-        if (daf != null) learn.append("דף יומי בבלי: ").append(DafYomi.text(daf));
+        if (daf != null) line(learn, "דף יומי בבלי", DafYomi.text(daf));
+        String day = StudyCalendar.key(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH));
+        String[] dirshu = StudyCalendar.load(this, day).get(day);
+        String amud = dirshu != null && dirshu[0].length() > 0 ? dirshu[0] : null;
+        if (amud == null) {
+            int[] a = StudyCalendar.amud(rd);
+            if (a != null) amud = StudyCalendar.amudText(a);
+        }
+        if (amud != null) line(learn, "עמוד יומי (דרשו)", amud);
+        if (dirshu != null) line(learn, "דף יומי בהלכה (דרשו)", dirshu[1].length() > 0 ? "משנה ברורה " + dirshu[1] : "אין שיעור חדש");
         String yer = Limud.yerushalmi(rd);
-        if (yer != null) learn.append(learn.length() > 0 ? "\n" : "").append("דף יומי ירושלמי: ").append(yer);
+        if (yer != null) line(learn, "דף יומי ירושלמי", yer);
         String mishna = Limud.mishnaYomit(rd);
-        if (mishna != null) learn.append(learn.length() > 0 ? "\n" : "").append("משנה יומית: ").append(mishna);
+        if (mishna != null) line(learn, "משנה יומית", mishna);
+        String[][] r3 = RambamYomi.three(cal);
+        if (r3 != null) line(learn, "רמב\"ם (3 פרקים)", RambamYomi.joinThree(r3));
+        String[] r1 = RambamYomi.one(cal);
+        if (r1 != null) line(learn, "רמב\"ם (פרק אחד)", r1[0] + " " + r1[1]);
+        line(learn, "תהלים (חודשי)", Tehillim.byMonth(d.heb.day, HebDate.daysInMonth(d.heb.year, d.heb.month)));
+        line(learn, "תהלים (שבועי)", Tehillim.byWeek(cal.get(Calendar.DAY_OF_WEEK) - 1));
         body.addView(para(learn.toString().trim()));
+    }
+
+    private static void line(StringBuilder sb, String name, String value) {
+        if (sb.length() > 0) sb.append('\n');
+        sb.append(name).append(": ").append(value);
     }
 
     private TextView para(String s) {

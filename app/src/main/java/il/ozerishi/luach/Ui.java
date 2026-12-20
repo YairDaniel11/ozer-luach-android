@@ -603,6 +603,12 @@ final class Ui {
             LinearLayout.LayoutParams l = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
             l.setMargins(dp(4), 0, dp(4), 0);
             b.setGravity(Gravity.CENTER);
+            if (leftToRight.length > 1) {
+                // במסך צר כיתוב ארוך ("יציאה בלי שמירה") נשבר לשתי שורות במקום להיחתך
+                b.setSingleLine(false);
+                b.setMaxLines(2);
+                b.setPadding(dp(6), dp(6), dp(6), dp(6));
+            }
             row.addView(b, l);
         }
         return row;
@@ -922,8 +928,10 @@ final class Ui {
             @Override public void onClick(View v) { d.cancel(); }
         });
         // הכפתור האמצעי (למשל "כל היום") בשורה משלו - במסך צר הוא נחתך בשלישייה
+        TextView midBtn = null;
         if (middleLabel != null) {
             TextView mid = tonal(middleLabel);
+            midBtn = mid;
             mid.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     d.dismiss();
@@ -933,9 +941,10 @@ final class Ui {
             inner.addView(single(mid));
         }
         inner.addView(pair(ok, cancel));
-        // השעות משמאל, הדקות מימין: שמאלה מהשעות - "בוצע", ימינה מהדקות - "ביטול"
-        h.leftTarget = ok;
-        m.rightTarget = cancel;
+        // השעות משמאל, הדקות מימין. למעלה/למטה - שינוי; ימינה/שמאלה - בין השעות לדקות, ועוד לחיצה מעבר
+        // לקצה - לכפתור הנוסף (אם יש), ואם אין - שמאלה ל"בוצע", ימינה ל"ביטול"
+        h.leftTarget = midBtn != null ? midBtn : ok;
+        m.rightTarget = midBtn != null ? midBtn : cancel;
         d.show();
         h.value.requestFocus();
         return d;

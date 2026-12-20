@@ -56,9 +56,9 @@ final class HebQin {
                     for (android.content.pm.ProviderInfo i : pr) {
                         if (i.authority == null) continue;
                         for (String a : i.authority.split(";")) {
-                            Uri u = Uri.parse("content://" + a + "/events");
-                            if (a.toLowerCase(java.util.Locale.ROOT).contains("event")) out.add(u);
-                            else other.add(u);
+                            // נתיבים אפשריים לטבלת האירועים (בגרסאות שונות של הלוח)
+                            List<Uri> to = a.toLowerCase(java.util.Locale.ROOT).contains("event") ? out : other;
+                            for (String path : PATHS) to.add(Uri.parse("content://" + a + path));
                         }
                     }
                 }
@@ -70,6 +70,8 @@ final class HebQin {
         out.add(URI);
         return out;
     }
+
+    private static final String[] PATHS = {"/events", "/events_details", "/event", ""};
 
     /** אפליקציות שאפשר לבחור (מופיעות במסך האפליקציות): {שם, חבילה}; לוחות שנה קודם. */
     static List<String[]> candidates(Context c) {
@@ -145,13 +147,21 @@ final class HebQin {
             Files.log("HebQin: " + uri + ": " + t);
             return null;
         }
-        if (cur == null) return null;
+        if (cur == null) {
+            Files.log("HebQin: " + uri + " - אין תשובה");
+            return null;
+        }
+        Files.log("HebQin: קורא מ-" + uri + " (" + cur.getCount() + " שורות)");
         List<Event> out = new ArrayList<>();
         try {
-            int iId = cur.getColumnIndex("_id"), iDesc = cur.getColumnIndex("eventDescription"),
-                    iFrom = cur.getColumnIndex("fromDateAndTime"), iRec = cur.getColumnIndex("_recurrence"),
-                    iRem = cur.getColumnIndex("_reminder");
-            if (iFrom < 0) return null;
+            int iId = cur.getColumnIndex("_id"), iDesc = col(cur, "eventDescription", "description", "title"),
+                    iFrom = col(cur, "fromDateAndTime", "from_date_and_time", "fromDate"), iRec = col(cur, "_recurrence", "recurrence"),
+                    iRem = col(cur, "_reminder", "reminder");
+            if (iFrom < 0) {
+                // לא הטבלה שחיפשנו: רושמים את העמודות ביומן, כדי לדעת מה יש באפליקציה הזו
+                Files.log("HebQin: " + uri + " - אין עמודת תאריך. עמודות: " + java.util.Arrays.toString(cur.getColumnNames()));
+                return null;
+            }
             while (cur.moveToNext()) {
                 Event e = fromRow(iId >= 0 ? cur.getLong(iId) : cur.getPosition(), iDesc >= 0 ? cur.getString(iDesc) : "",
                         cur.getString(iFrom), iRec >= 0 ? cur.getInt(iRec) : 0, iRem >= 0 ? cur.getInt(iRem) : 0);
@@ -164,6 +174,15 @@ final class HebQin {
             cur.close();
         }
         return out;
+    }
+
+    /** העמודה הראשונה שקיימת מבין השמות. */
+    private static int col(Cursor cur, String... names) {
+        for (String n : names) {
+            int i = cur.getColumnIndex(n);
+            if (i >= 0) return i;
+        }
+        return -1;
     }
 
     static boolean installed(Context c) {
@@ -182,7 +201,8 @@ final class HebQin {
         if (all == null) {
             a.ui.message("ייבוא מ-" + nm, installed(a)
                     ? "לא הצלחתי לקרוא את האירועים מ-" + nm + " (אולי האפליקציה מושבתת, או שזו לא אפליקציית הלוח העברי). "
-                            + "אפשר לבחור אפליקציה אחרת בהגדרות, בשורה \"אפליקציית הלוח העברי\". אם השבתת אותה - אפשר להחזיר אותה בהגדרות, לייבא, ולהשבית שוב."
+                            + "אפשר לבחור אפליקציה אחרת בהגדרות, בשורה \"אפליקציית הלוח העברי\". אם השבתת אותה - אפשר להחזיר אותה בהגדרות, לייבא, ולהשבית שוב.\n\n"
+                            + "פרטי הניסיון נשמרו בקובץ luach-log.txt בתיקיית Ozer - אפשר לשלוח אותו כדי שנבדוק."
                     : nm + " לא מותקן במכשיר. אפשר לבחור את אפליקציית הלוח העברי בהגדרות.");
             return;
         }
