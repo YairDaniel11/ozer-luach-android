@@ -10,7 +10,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * ייבוא מ-HebQin (`com.sec.jewishcalendar`) בלי root: ה-Provider שלו פתוח לקריאה.
+ * ייבוא מ-HebQin (`com.sec.jewishcalendar`) בלי root: ה-Provider שלו פתוח לקריאה. בגרסה המקורית הכתובת
+ * `com.sec.jewishcelandar...` (שגיאת כתיב), ובגרסה 2.0.4 `com.sec.jewishcalendar...` - מנסים את שתיהן.
  * טבלה `events_details`: תאריכים כטקסט "d-M-yyyy HH:mm" (לועזי, חודש 1-12),
  * `_recurrence` 0-6 = אותם מספרים כמו Event.type (6 = שנתי עברי, 4 = חודשי עברי),
  * `_reminder`: 0 אין, 1-4 = בזמן/דקות/שעה לפני -> בבוקר היום, 5 = יום לפני -> בערב שלפני, 6 = שבוע לפני.
@@ -23,7 +24,9 @@ final class HebQin {
     private HebQin() { }
 
     static final String PKG = "com.sec.jewishcalendar";
+    /** הכתובת בגרסה המקורית (עם שגיאת הכתיב "celandar"), ובגרסה 2.0.4 ואחרות - בכתיב הנכון. */
     static final Uri URI = Uri.parse("content://com.sec.jewishcelandar.events.provider.Events/events");
+    static final Uri URI_FIXED = Uri.parse("content://com.sec.jewishcalendar.events.provider.Events/events");
 
     /** האפליקציה שנבחרה בהגדרות (ברירת מחדל: HebQin). */
     static String pkg(Context c) {
@@ -47,7 +50,8 @@ final class HebQin {
     static List<Uri> uris(Context c) {
         List<Uri> out = new ArrayList<>();
         String p = pkg(c);
-        if (!PKG.equals(p)) {
+        // ה-Providers של האפליקציה עצמה (גם HebQin: יש גרסאות שבהן הכתובת שונה מהמקור)
+        {
             try {
                 android.content.pm.ProviderInfo[] pr = c.getPackageManager()
                         .getPackageInfo(p, android.content.pm.PackageManager.GET_PROVIDERS).providers;
@@ -67,7 +71,7 @@ final class HebQin {
                 Files.log("HebQin: " + t);
             }
         }
-        out.add(URI);
+        for (Uri u : new Uri[]{URI_FIXED, URI}) if (!out.contains(u)) out.add(u);
         return out;
     }
 
@@ -105,12 +109,30 @@ final class HebQin {
 
     private static final Pattern DATE = Pattern.compile("^(\\d{1,2})-(\\d{1,2})-(\\d{4})(?:\\s+(\\d{1,2}):(\\d{2}))?");
 
+    private static final Pattern ISO = Pattern.compile("^(\\d{4})-(\\d{1,2})-(\\d{1,2})(?:[T\\s]+(\\d{1,2}):(\\d{2}))?");
+
     /** שורה אחת -> אירוע, או null אם התאריך לא נקרא. */
     static Event fromRow(long id, String desc, String from, int recurrence, int reminder) {
         if (from == null) return null;
         Matcher m = DATE.matcher(from.trim());
-        if (!m.find()) return null;
-        int d = Integer.parseInt(m.group(1)), mo = Integer.parseInt(m.group(2)), y = Integer.parseInt(m.group(3));
+        int d, mo, y;
+        String hh, mm;
+        if (m.find()) {
+            d = Integer.parseInt(m.group(1));
+            mo = Integer.parseInt(m.group(2));
+            y = Integer.parseInt(m.group(3));
+            hh = m.group(4);
+            mm = m.group(5);
+        } else {
+            // גם תאריך בתבנית yyyy-MM-dd או yyyy-MM-ddTHH:mm (ליתר ביטחון, יש גרסאות ששומרות כך)
+            Matcher iso = ISO.matcher(from.trim());
+            if (!iso.find()) return null;
+            y = Integer.parseInt(iso.group(1));
+            mo = Integer.parseInt(iso.group(2));
+            d = Integer.parseInt(iso.group(3));
+            hh = iso.group(4);
+            mm = iso.group(5);
+        }
         if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
         long rd = Event.parseIso(String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", y, mo, d));
         if (rd < 0) return null;
@@ -119,8 +141,8 @@ final class HebQin {
         e.title = desc == null || desc.trim().length() == 0 ? "(בלי שם)" : desc.trim();
         e.type = recurrence >= 0 && recurrence <= 6 ? recurrence : Event.ONCE;
         e.setBase(rd);
-        if (m.group(4) != null) {
-            int t = Integer.parseInt(m.group(4)) * 60 + Integer.parseInt(m.group(5));
+        if (hh != null) {
+            int t = Integer.parseInt(hh) * 60 + Integer.parseInt(mm);
             e.time = t == 0 || t >= 1440 ? -1 : t;
         }
         if (reminder >= 1 && reminder <= 4) e.remind = Event.R_MORNING;
