@@ -39,6 +39,10 @@ public class ListActivity extends Base {
         root.addView(sv, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
     }
 
+    @Override String screenKey() {
+        return "list";
+    }
+
     @Override protected void onResume() {
         super.onResume();
         build();

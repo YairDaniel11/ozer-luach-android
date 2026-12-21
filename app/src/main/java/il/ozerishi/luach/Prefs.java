@@ -146,6 +146,25 @@ final class Prefs {
     static boolean restoreOffered(Context c) { return sp(c).getBoolean("restore_offered", false); }
     static void setRestoreOffered(Context c) { sp(c).edit().putBoolean("restore_offered", true).apply(); }
 
+    /** המסך האחרון שהיה פתוח (Base.screenKey) ומתי. מצב מכשיר - לא בגיבוי. */
+    static String lastScreen(Context c) { return sp(c).getString("last_screen", null); }
+    static long lastScreenAt(Context c) { return sp(c).getLong("last_screen_at", 0); }
+    static void setLastScreen(Context c, String key) {
+        sp(c).edit().putString("last_screen", key).putLong("last_screen_at", System.currentTimeMillis()).apply();
+    }
+
+    /** שעת ההתראה שאירוע חדש מתחיל בה: דקות מחצות, או -1 = לפי ההגדרות (בבוקר / בערב שלפני). */
+    static int newRemindMin(Context c) {
+        int v = sp(c).getInt("new_remind_min", -2);
+        if (v == -2) return morningMin(c);
+        return v < 0 ? -1 : Math.min(1439, v);
+    }
+    static void setNewRemindMin(Context c, int v) { sp(c).edit().putInt("new_remind_min", v).apply(); }
+
+    /** באירוע חדש - חלונית בחירת שעת ההתראה קופצת כשיורדים מההערה (אחרת - רק בלחיצה על "שעת התראה"). */
+    static boolean askRemind(Context c) { return sp(c).getBoolean("ask_remind", true); }
+    static void setAskRemind(Context c, boolean v) { sp(c).edit().putBoolean("ask_remind", v).apply(); }
+
     /** מזהה לוח המערכת שאליו ייצאנו (CalendarContract), או -1. */
     static long sysCalendar(Context c) { return sp(c).getLong("sys_calendar", -1); }
     static void setSysCalendar(Context c, long id) { sp(c).edit().putLong("sys_calendar", id).apply(); }

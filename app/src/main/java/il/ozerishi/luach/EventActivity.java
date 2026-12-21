@@ -19,12 +19,17 @@ import android.widget.TextView;
  */
 public class EventActivity extends Base {
     static final String EXTRA_ID = "id";
+    /** היום שממנו נפתח העורך (לשחזור המסך אחרי יציאה מהאפליקציה), או -1. */
+    static final String EXTRA_PARENT_RD = "parent_rd";
 
     private Event e;
     private boolean isNew;
     private LinearLayout form;
     private EditText title, note;
     private TextView saveBtn;
+    /** חלונית שעת ההתראה כבר קפצה באירוע החדש הזה. */
+    private boolean askedRemind;
+    private static final String STATE_ASKED = "asked_remind";
     /** האירוע כפי שנפתח - כדי לשאול לפני יציאה בלי שמירה. */
     private Event orig;
 
@@ -39,6 +44,8 @@ public class EventActivity extends Base {
             e = new Event();
             e.setBase(getIntent().getLongExtra(MainActivity.EXTRA_RD, MainActivity.today()));
             e.remind = Event.R_MORNING;
+            // שעת ההתראה שהמשתמש בחר בהגדרות (או -1 = בבוקר / בערב שלפני, כמו פעם)
+            e.remindMin = Prefs.newRemindMin(this);
         }
         topBar(isNew ? "אירוע חדש" : "עריכת אירוע", null);
         ScrollView sv = new ScrollView(this);
@@ -49,6 +56,22 @@ public class EventActivity extends Base {
 
         title = field("שם האירוע", e.title, false, 23);
         note = field("הערה", e.note, true, 17);
+        askedRemind = b != null && b.getBoolean(STATE_ASKED, false);
+        // אירוע חדש: כשיורדים מההערה לשורות שמתחתיה - חלונית בחירת שעת ההתראה, פעם אחת (לפי ההגדרות).
+        // בעריכת אירוע קיים - לא קופצת
+        if (isNew && Prefs.askRemind(this)) {
+            note.getViewTreeObserver().addOnGlobalFocusChangeListener(new android.view.ViewTreeObserver.OnGlobalFocusChangeListener() {
+                @Override public void onGlobalFocusChanged(View oldFocus, View newFocus) {
+                    if (askedRemind || oldFocus != note || newFocus == null || newFocus == title) return;
+                    askedRemind = true;
+                    note.post(new Runnable() {
+                        @Override public void run() {
+                            if (!isFinishing()) chooseRemindTime();
+                        }
+                    });
+                }
+            });
+        }
         orig = e.copy();
         build();
         title.requestFocus();
@@ -73,6 +96,11 @@ public class EventActivity extends Base {
             }
         }
         return super.onKeyDown(keyCode, event);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putBoolean(STATE_ASKED, askedRemind);
     }
 
     @Override public void onBackPressed() {
@@ -210,7 +238,7 @@ public class EventActivity extends Base {
 
     private void chooseRemindTime() {
         int start = e.remindMin >= 0 ? e.remindMin : e.time >= 0 ? Math.max(0, e.time - 60) : Prefs.morningMin(this);
-        ui.timePicker("שעת התראה", start, "לפי ההגדרות", new Ui.OnTime() {
+        ui.timePicker("באיזו שעה להתריע?", start, "בבוקר / בערב שלפני (לפי ההגדרות)", new Ui.OnTime() {
             @Override public void on(int minutes) {
                 e.remindMin = minutes;
                 if (e.remind == 0) e.remind = Event.R_MORNING;
@@ -409,7 +437,16 @@ public class EventActivity extends Base {
     }
 
     static void open(android.app.Activity a, long id) {
-        a.startActivity(new Intent(a, EventActivity.class).putExtra(EXTRA_ID, id));
+        open(a, id, -1);
+    }
+
+    static void open(android.app.Activity a, long id, long parentRd) {
+        a.startActivity(new Intent(a, EventActivity.class).putExtra(EXTRA_ID, id).putExtra(EXTRA_PARENT_RD, parentRd));
+    }
+
+    @Override String screenKey() {
+        if (isNew) return "newevent:" + getIntent().getLongExtra(MainActivity.EXTRA_RD, MainActivity.today());
+        return "event:" + e.id + ":" + getIntent().getLongExtra(EXTRA_PARENT_RD, -1);
     }
 
     static void create(android.app.Activity a, long rd) {

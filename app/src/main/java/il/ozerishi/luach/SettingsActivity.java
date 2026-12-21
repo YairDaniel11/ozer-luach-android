@@ -47,6 +47,10 @@ public class SettingsActivity extends Base {
         rebuild();
     }
 
+    @Override String screenKey() {
+        return recurringPage ? "settings:recurring" : "settings";
+    }
+
     interface Setter {
         void set(int v);
     }
@@ -142,6 +146,35 @@ public class SettingsActivity extends Base {
                 });
             }
         });
+
+        // אירוע חדש: באיזו שעה ההתראה (בחירת המשתמש), והאם החלונית קופצת אחרי ההערה
+        int nr = Prefs.newRemindMin(a);
+        item(list, "שעת התראה באירוע חדש", nr < 0 ? "בבוקר / בערב שלפני (לפי השעות למעלה)" : Zmanim.hm(nr) + " ביום האירוע",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        final int cur = Prefs.newRemindMin(a);
+                        ui.choose("שעת התראה באירוע חדש", new String[]{"שעה שאבחר", "בבוקר / בערב שלפני (לפי השעות למעלה)"},
+                                cur < 0 ? 1 : 0, new Ui.OnChoose() {
+                                    @Override public void onChoose(int i) {
+                                        if (i == 1) {
+                                            Prefs.setNewRemindMin(a, -1);
+                                            rebuild();
+                                            return;
+                                        }
+                                        ui.timePicker("שעת התראה באירוע חדש", cur < 0 ? Prefs.morningMin(a) : cur, null, new Ui.OnTime() {
+                                            @Override public void on(int minutes) {
+                                                Prefs.setNewRemindMin(a, minutes);
+                                                rebuild();
+                                            }
+                                        }, null);
+                                    }
+                                });
+                    }
+                });
+        choice("בחירת שעת ההתראה באירוע חדש", new String[]{"חלונית קופצת כשיורדים מההערה", "רק בלחיצה על \"שעת התראה\""},
+                Prefs.askRemind(a) ? 0 : 1, new Setter() {
+                    @Override public void set(int v) { Prefs.setAskRemind(a, v == 0); }
+                });
 
         list.addView(ui.section("מראה"));
         choice("תצוגה בפתיחה", Prefs.START_NAMES, Prefs.gregMode(a) ? 1 : 0, new Setter() {

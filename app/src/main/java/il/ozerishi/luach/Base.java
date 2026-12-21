@@ -41,7 +41,30 @@ abstract class Base extends Activity {
         if (myGen != themeGen) {
             myGen = themeGen;
             recreate();
+            return;
         }
+        markScreen();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        // יציאה רגילה מהמסך (חזרה/שמירה) - המסך שמתחתיו יסמן את עצמו; יציאה מהאפליקציה (בית) - הסימון נשאר
+        if (isFinishing()) {
+            String k = screenKey();
+            if (k != null && k.equals(Prefs.lastScreen(this))) Prefs.setLastScreen(this, null);
+        }
+    }
+
+    /**
+     * המסך הזה, כדי לחזור אליו בכניסה הבאה גם אם המערכת סגרה את המסכים שמעל הלוח בזמן שהאפליקציה ברקע
+     * (MainActivity.restoreScreen). null - המסך הראשי, אין מה לשחזר.
+     */
+    String screenKey() {
+        return null;
+    }
+
+    void markScreen() {
+        Prefs.setLastScreen(this, screenKey());
     }
 
     /** פס עליון: כותרת (ותת-כותרת), וכפתורי פעולה משמאל. מחזיר את אזור הכפתורים. */

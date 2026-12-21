@@ -892,11 +892,11 @@ final class Ui {
         LinearLayout row = row();
         if (Build.VERSION.SDK_INT >= 17) row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         row.setPadding(dp(16), 0, dp(16), 0);
-        row.addView(h.box, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        row.addView(captioned(h.box, "שעות"), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         TextView colon = text(":", 26, onSurface, true);
         colon.setPadding(dp(8), 0, dp(8), 0);
         row.addView(colon);
-        row.addView(m.box, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        row.addView(captioned(m.box, "דקות"), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         inner.addView(row);
         if (free) {
             h.typing = true;
@@ -948,6 +948,17 @@ final class Ui {
         d.show();
         h.value.requestFocus();
         return d;
+    }
+
+    /** גלגל עם כיתוב קטן מתחתיו ("שעות" / "דקות"), כדי שיהיה ברור איזה גלגל הוא מה. */
+    private View captioned(View wheel, String caption) {
+        LinearLayout c = column();
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.addView(wheel, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView t = text(caption, 12, onSurfaceVariant, false);
+        t.setGravity(Gravity.CENTER);
+        c.addView(t, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return c;
     }
 
     private static String[] numberLabels(int from, int to, boolean gematria) {

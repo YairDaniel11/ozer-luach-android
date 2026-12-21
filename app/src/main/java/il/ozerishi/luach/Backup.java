@@ -26,8 +26,8 @@ final class Backup {
     /** הגדרות שנכנסות לגיבוי (כולן int/boolean). מצב המכשיר (בדיקת עדכון, תזכורת אחרונה, לוח מערכת) - לא. */
     static final String[] INT_KEYS = {"palette", "mode", "size", "city", "candles", "adar_yahrzeit", "adar_other", "day30",
             "morning", "evening", "morning_min", "evening_min", "device",
-            "widget_bg", "widget_size"};
-    static final String[] BOOL_KEYS = {"greg_mode", "auto_update", "auto_backup", "widget_next"};
+            "widget_bg", "widget_size", "new_remind_min"};
+    static final String[] BOOL_KEYS = {"greg_mode", "auto_update", "auto_backup", "widget_next", "ask_remind"};
 
     static final class Data {
         final List<Event> events = new ArrayList<>();

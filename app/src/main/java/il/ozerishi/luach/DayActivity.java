@@ -8,10 +8,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import java.util.Calendar;
-
 /**
- * תצוגת יום: תאריך עברי ולועזי, חגים, פרשה, אירועים, זמני היום לפי העיר, הדלקת נרות, דף יומי (בבלי וירושלמי) ומשנה יומית.
+ * תצוגת יום: תאריך עברי ולועזי, חגים, פרשה, אירועים, וכפתורים לזמני היום וללימוד היומי - כל אחד בחלון משלו (InfoActivity).
  * מקשים: שמאל/4 - היום הבא... (RTL: שמאל = קדימה), ימין/6 - הקודם, ✱ - היום, 2 - אירוע חדש.
  */
 public class DayActivity extends Base {
@@ -19,9 +17,6 @@ public class DayActivity extends Base {
     private LinearLayout body;
     private ScrollView scroll;
     private TextView title, subtitle;
-    /** זמני היום ולימוד יומי - נפתחים בלחיצה (סגורים כברירת מחדל). */
-    private boolean showZmanim;
-    private boolean focusZmanim;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -83,6 +78,11 @@ public class DayActivity extends Base {
         rd = newRd;
         build();
         scroll.scrollTo(0, 0);
+        markScreen();
+    }
+
+    @Override String screenKey() {
+        return "day:" + rd;
     }
 
     /** האירועים של היום, וכפתור לאירוע חדש (מקבל מיקוד). */
@@ -111,7 +111,7 @@ public class DayActivity extends Base {
             c.setClickable(true);
             c.setTag(e.id);
             c.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { EventActivity.open(DayActivity.this, e.id); }
+                @Override public void onClick(View v) { EventActivity.open(DayActivity.this, e.id, rd); }
             });
             LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             body.addView(c, lp); // צמודים, בלי רווח - ההצללה לסירוגין מפרידה
@@ -134,7 +134,6 @@ public class DayActivity extends Base {
         DayInfo d = DayInfo.of(rd);
         title.setText(d.title());
         subtitle.setText(DayInfo.greg(rd) + (rd == MainActivity.today() ? " · היום" : ""));
-        Calendar cal = HebDate.toCalendar(rd);
 
         // פרטי היום - שורה קצרה אחת, בלי כותרת
         StringBuilder sb = new StringBuilder();
@@ -152,128 +151,20 @@ public class DayActivity extends Base {
 
         View add = addEvents(body, rd);
 
-        // זמני היום ולימוד יומי - מאחורי כפתור נפתח (העיר - בהגדרות)
+        // זמני היום ולימוד יומי - שני כפתורים, כל אחד פותח חלון משלו (העיר - בהגדרות)
         final Zmanim.City city = Zmanim.city(Prefs.city(this));
-        // בלי סימן חץ ובלי שורת משנה: במכשיר הסימן לא מוצג והכותרת נראתה מוזחת
-        View toggle = item(body, "זמני היום ולימוד יומי - " + city.name, null, new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        showZmanim = !showZmanim;
-                        focusZmanim = true;
-                        build();
-                    }
-                });
-        if (showZmanim) addZmanim(cal, d, city);
+        item(body, "זמני היום - " + city.name, null, new View.OnClickListener() {
+            @Override public void onClick(View v) { InfoActivity.open(DayActivity.this, InfoActivity.ZMANIM, rd); }
+        }).setTag("zmanim");
+        item(body, "לימוד יומי", null, new View.OnClickListener() {
+            @Override public void onClick(View v) { InfoActivity.open(DayActivity.this, InfoActivity.LIMUD, rd); }
+        }).setTag("limud");
 
-        if (focusZmanim) {
-            focusZmanim = false;
-            toggle.requestFocus();
-            return;
-        }
         // כניסה ליום: המיקוד על "אירוע חדש"
         add.requestFocus();
         scroll.post(new Runnable() {
             @Override public void run() { scroll.scrollTo(0, 0); }
         });
-    }
-
-    private void addZmanim(Calendar cal, DayInfo d, Zmanim.City city) {
-        int[] z = Zmanim.of(cal, city);
-        if (z == null) {
-            body.addView(para("אי אפשר לחשב זמנים ליום הזה."));
-        } else {
-            LinearLayout list = ui.column();
-            list.setPadding(ui.dp(20), 0, ui.dp(20), 0);
-            java.util.List<String> names = new java.util.ArrayList<>();
-            java.util.List<Integer> mins = new java.util.ArrayList<>();
-            java.util.List<Boolean> strong = new java.util.ArrayList<>();
-            if (DayInfo.candlesToday(rd)) {
-                int cm = Zmanim.candleMinutes(city, Prefs.candles(this));
-                names.add("הדלקת נרות (" + cm + " דקות)");
-                mins.add(z[Zmanim.SHKIA] - cm);
-                strong.add(true);
-            }
-            for (int i = 0; i < Zmanim.NAMES.length; i++) {
-                names.add(Zmanim.NAMES[i]);
-                mins.add(z[i]);
-                strong.add(false);
-            }
-            if (d.holy && !DayInfo.of(rd + 1).holy) {
-                names.add("צאת " + (d.shabbat ? "השבת" : "החג") + " (8.5°)");
-                mins.add(z[Zmanim.TZEIT]);
-                strong.add(true);
-            }
-            // חצות הלילה: אמצע הזמן בין השקיעה להנץ של מחר (אחרי 24:00 - נספר מעבר לחצות)
-            int[] zt = Zmanim.of(HebDate.toCalendar(rd + 1), city);
-            names.add("חצות הלילה");
-            mins.add(zt != null ? (z[Zmanim.SHKIA] + 1440 + zt[Zmanim.NETZ]) / 2 : z[Zmanim.CHATZOT] + 720);
-            strong.add(false);
-            // היום: הזמן הקרוב שעוד לא עבר - באדום
-            int next = -1;
-            if (rd == MainActivity.today()) {
-                Calendar now = Calendar.getInstance();
-                int nm = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
-                for (int i = 0; i < mins.size(); i++) {
-                    int m = mins.get(i);
-                    if (m > nm && (next < 0 || m < mins.get(next))) next = i;
-                }
-            }
-            for (int i = 0; i < names.size(); i++) list.addView(zman(names.get(i), mins.get(i), strong.get(i), i == next));
-            body.addView(list);
-            TextView note = ui.text("חישוב אסטרונומי בגובה פני הים - לא תחליף ללוח זמנים מוסמך.", 12, ui.onSurfaceVariant, false);
-            note.setPadding(ui.dp(20), ui.dp(4), ui.dp(20), 0);
-            body.addView(note);
-        }
-
-        // לימוד יומי - כמו בעוזר: דף יומי, עמוד יומי ודף יומי בהלכה (דרשו), ירושלמי, משנה יומית, רמב"ם, תהלים
-        body.addView(ui.section("לימוד יומי"));
-        StringBuilder learn = new StringBuilder();
-        int[] daf = DafYomi.of(rd);
-        if (daf != null) line(learn, "דף יומי בבלי", DafYomi.text(daf));
-        String day = StudyCalendar.key(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH));
-        String[] dirshu = StudyCalendar.load(this, day).get(day);
-        String amud = dirshu != null && dirshu[0].length() > 0 ? dirshu[0] : null;
-        if (amud == null) {
-            int[] a = StudyCalendar.amud(rd);
-            if (a != null) amud = StudyCalendar.amudText(a);
-        }
-        if (amud != null) line(learn, "עמוד יומי (דרשו)", amud);
-        if (dirshu != null) line(learn, "דף יומי בהלכה (דרשו)", dirshu[1].length() > 0 ? "משנה ברורה " + dirshu[1] : "אין שיעור חדש");
-        String yer = Limud.yerushalmi(rd);
-        if (yer != null) line(learn, "דף יומי ירושלמי", yer);
-        String mishna = Limud.mishnaYomit(rd);
-        if (mishna != null) line(learn, "משנה יומית", mishna);
-        String[][] r3 = RambamYomi.three(cal);
-        if (r3 != null) line(learn, "רמב\"ם (3 פרקים)", RambamYomi.joinThree(r3));
-        String[] r1 = RambamYomi.one(cal);
-        if (r1 != null) line(learn, "רמב\"ם (פרק אחד)", r1[0] + " " + r1[1]);
-        line(learn, "תהלים (חודשי)", Tehillim.byMonth(d.heb.day, HebDate.daysInMonth(d.heb.year, d.heb.month)));
-        line(learn, "תהלים (שבועי)", Tehillim.byWeek(cal.get(Calendar.DAY_OF_WEEK) - 1));
-        body.addView(para(learn.toString().trim()));
-    }
-
-    private static void line(StringBuilder sb, String name, String value) {
-        if (sb.length() > 0) sb.append('\n');
-        sb.append(name).append(": ").append(value);
-    }
-
-    private TextView para(String s) {
-        TextView t = ui.text(s, 16, ui.onSurface, false);
-        t.setPadding(ui.dp(20), 0, ui.dp(20), ui.dp(4));
-        return t;
-    }
-
-    /** הזמן הקרוב: אדום ברור בכל ערכות הצבע (צבע ה"שגיאה" בערכה הכהה ורדרד). */
-    private static final int NEXT_RED = 0xFFE53935;
-
-    private View zman(String name, int minutes, boolean strong, boolean next) {
-        LinearLayout r = ui.row();
-        r.setPadding(0, ui.dp(3), 0, ui.dp(3));
-        int color = next ? NEXT_RED : strong ? ui.primary : ui.onSurface;
-        TextView n = ui.text(name, 15, color, strong || next);
-        TextView v = ui.text(Zmanim.hm(minutes % 1440), 15, color, true);
-        r.addView(n, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        r.addView(v);
-        return r;
     }
 
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {

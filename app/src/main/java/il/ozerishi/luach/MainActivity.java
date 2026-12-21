@@ -30,6 +30,9 @@ public class MainActivity extends Base implements MonthView.Listener {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         selected = b != null ? b.getLong(EXTRA_RD, today()) : getIntent().getLongExtra(EXTRA_RD, today());
+        if (getIntent() != null && (getIntent().hasExtra(EXTRA_RD) || getIntent().hasExtra(Alarms.EXTRA_SEEN))) {
+            Prefs.setLastScreen(this, null);
+        }
 
         // פס הניווט (כמו בלוח המקורי): שנה/חודש קודם מימין, הבא משמאל, הכותרת באמצע (לחיצה = תפריט)
         // כל המסך בצבע הלוח (אפור במקור)
@@ -154,15 +157,65 @@ public class MainActivity extends Base implements MonthView.Listener {
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        // נפתח מהתראה/מהעוזר ליום מסוים - לא משחזרים את המסך הקודם
+        if (i.hasExtra(EXTRA_RD) || i.hasExtra(Alarms.EXTRA_SEEN)) Prefs.setLastScreen(this, null);
         if (i.hasExtra(EXTRA_RD)) go(i.getLongExtra(EXTRA_RD, today()));
     }
 
+    /** כמה זמן אחרי היציאה עוד חוזרים למסך שהיה פתוח. */
+    private static final long RESTORE_MS = 3 * 60 * 60 * 1000L;
+
     @Override protected void onResume() {
+        // לפני super: Base מסמן את המסך הראשי כמסך הנוכחי
+        String last = Prefs.lastScreen(this);
+        long at = Prefs.lastScreenAt(this);
         super.onResume();
+        if (last != null && !isFinishing() && System.currentTimeMillis() - at < RESTORE_MS && restoreScreen(last)) return;
         // היום התחלף בזמן שהמסך היה ברקע - מסמנים מחדש
         month.show(month.selected(), month.greg());
         loadMarks();
         updateTexts();
+    }
+
+    /**
+     * המערכת סגרה את המסכים שמעל הלוח בזמן שהאפליקציה הייתה ברקע (זיכרון נמוך, או משגר שמאפס את המשימה):
+     * פותחים מחדש את המסך שהיה פתוח (Base.screenKey). מחזיר true אם נפתח.
+     */
+    private boolean restoreScreen(String key) {
+        try {
+            String[] p = key.split(":");
+            java.util.List<Intent> st = new java.util.ArrayList<>();
+            if (p[0].equals("day") || p[0].equals("zmanim") || p[0].equals("limud") || p[0].equals("newevent")) {
+                long rd = Long.parseLong(p[1]);
+                st.add(new Intent(this, DayActivity.class).putExtra(EXTRA_RD, rd));
+                if (p[0].equals("zmanim") || p[0].equals("limud")) {
+                    st.add(new Intent(this, InfoActivity.class).putExtra(EXTRA_RD, rd)
+                            .putExtra(InfoActivity.EXTRA_KIND, p[0].equals("limud") ? InfoActivity.LIMUD : InfoActivity.ZMANIM));
+                } else if (p[0].equals("newevent")) {
+                    st.add(new Intent(this, EventActivity.class).putExtra(EXTRA_RD, rd));
+                }
+            } else if (p[0].equals("event")) {
+                long id = Long.parseLong(p[1]);
+                long parent = p.length > 2 ? Long.parseLong(p[2]) : -1;
+                if (Store.get(this).byId(id) == null) return false;
+                if (parent >= 0) st.add(new Intent(this, DayActivity.class).putExtra(EXTRA_RD, parent));
+                st.add(new Intent(this, EventActivity.class).putExtra(EventActivity.EXTRA_ID, id)
+                        .putExtra(EventActivity.EXTRA_PARENT_RD, parent));
+            } else if (p[0].equals("list")) {
+                st.add(new Intent(this, ListActivity.class));
+            } else if (p[0].equals("settings")) {
+                st.add(new Intent(this, SettingsActivity.class));
+                if (p.length > 1) st.add(new Intent(this, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_RECURRING, true));
+            }
+            if (st.isEmpty()) return false;
+            startActivities(st.toArray(new Intent[0]));
+            overridePendingTransition(0, 0);
+            return true;
+        } catch (RuntimeException ex) {
+            Files.log("restoreScreen " + key + ": " + ex);
+            Prefs.setLastScreen(this, null);
+            return false;
+        }
     }
 
     static long today() {
