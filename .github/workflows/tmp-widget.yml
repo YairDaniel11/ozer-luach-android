@@ -27,6 +27,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        part: [ settings, midnight ]
+        api: [ 19, 34 ]
         include:
           - { api: 19, image: 'system-images;android-19;google_apis;x86', w: 240, h: 320, d: 120, ram: 512 }
           - { api: 34, image: 'system-images;android-34;google_apis;x86_64', w: 720, h: 1280, d: 320, ram: 2048 }
@@ -52,7 +54,7 @@ jobs:
           for i in $(seq 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 5; done
           sleep 20; tail -5 emu.log
       - name: check
-        run: PYTHONIOENCODING=utf-8 python3 -u ci/run.py ${{ matrix.api }}
+        run: PYTHONIOENCODING=utf-8 python3 -u ci/run.py ${{ matrix.api }} ${{ matrix.part }}
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: 'out-${{ matrix.api }}', path: out, retention-days: 3 }
+        with: { name: 'out-${{ matrix.api }}-${{ matrix.part }}', path: out, retention-days: 3 }

@@ -1,6 +1,6 @@
 import subprocess, sys, time, re, os
 import xml.etree.ElementTree as ET
-API=int(sys.argv[1]); OLD, NEW, HOST = 'old.apk','new.apk','wtest.apk'
+API=int(sys.argv[1]); PART=sys.argv[2]; OLD, NEW, HOST = 'old.apk','new.apk','wtest.apk'
 L='il.ozerishi.luach'; ROW="האירוע הקרוב בווידג'ט"
 fails=[]
 def adb(*a, t=90):
@@ -85,51 +85,56 @@ sh('input keyevent 82');
 print('api',sh('getprop ro.build.version.sdk').strip(),'tz',sh('getprop persist.sys.timezone').strip(),sh('wm size').strip(),sh('wm density').strip())
 clock('2027-01-06 10:00:00')
 
-print('== 1. v1.5: the report'); install(OLD); adb('install','-r',HOST,t=300); bind()
-host('-f 0x20000000 --es title בדיקה --es date 2027-01-20')
-print('  ',sh('logcat -d -s WTEST:I').strip().split('\n')[-1])
-check('v1.5 shows an event 14 days ahead', widget(), 'בעוד 14 ימים: בדיקה'); shot('1-old')
+if PART=='settings':
+    print('== 1. v1.5: the report'); install(OLD); adb('install','-r',HOST,t=300); bind()
+    host('-f 0x20000000 --es title בדיקה --es date 2027-01-20')
+    print('  ',sh('logcat -d -s WTEST:I').strip().split('\n')[-1])
+    check('v1.5 shows an event 14 days ahead', widget(), 'בעוד 14 ימים: בדיקה'); shot('1-old')
 
-print('== 2. update over v1.5'); install(NEW); time.sleep(5)
-check('after the update, default', widget(), None); shot('2-new')
-print('== 3. settings')
-n,v=open_row(); check('default choice', v, 'יום האירוע ויום לפניו'); shot('3-settings')
-choose('תמיד','4-choices'); check('always, 14 days', widget(), 'בעוד 14 ימים: בדיקה')
-choose('מוסתר'); check('hidden, 14 days', widget(), None)
-choose('יום האירוע בלבד'); check('day only, 14 days', widget(), None)
-choose('יום האירוע ויום לפניו'); check('day before, 14 days', widget(), None)
+    print('== 2. update over v1.5'); install(NEW); time.sleep(5)
+    check('after the update, default', widget(), None); shot('2-new')
+    print('== 3. settings')
+    n,v=open_row(); check('default choice', v, 'יום האירוע ויום לפניו'); shot('3-settings')
+    choose('תמיד','4-choices'); check('always, 14 days', widget(), 'בעוד 14 ימים: בדיקה')
+    choose('מוסתר'); check('hidden, 14 days', widget(), None)
+    choose('יום האירוע בלבד'); check('day only, 14 days', widget(), None)
+    choose('יום האירוע ויום לפניו'); check('day before, 14 days', widget(), None)
 
-print('== 4. real midnights, app closed')
-def midnight(day, nxt, before, after, asleep=False):
-    clock(day+' 23:59:15'); check(day+' 23:59', widget(), before)
-    sh('am kill '+L)
-    if asleep: sh('input keyevent 26')
-    a=[l.strip() for l in sh('dumpsys alarm').split('\n')]
-    for i,l in enumerate(a):
-        if 'MIDNIGHT' in l: print('   alarm:',' / '.join(a[max(0,i-1):i+3])[:400]); break
-    for _ in range(30):
-        time.sleep(8)
-        if re.search(r'00:01:(1[5-9]|[2-5])|00:0[2-9]',sh('date')): break
-    if asleep: sh('input keyevent 26'); sh('input keyevent 82'); time.sleep(12)
-    print('  now',sh('date').strip()); check(nxt+' 00:01', widget(fresh=asleep), after)
-midnight('2027-01-18','2027-01-19',None,'מחר: בדיקה'); shot('5-tomorrow')
-midnight('2027-01-19','2027-01-20','מחר: בדיקה','היום: בדיקה'); shot('6-today')
-midnight('2027-01-20','2027-01-21','היום: בדיקה',None,asleep=True); shot('7-after')
-clock('2027-01-19 09:00:00'); choose('יום האירוע בלבד'); check('day only, day before', widget(), None)
-clock('2027-01-20 09:00:00'); check('day only, the day', widget(), 'היום: בדיקה')
-clock('2027-01-20 09:00:00')
-print('== 5. a day ahead: how late may the midnight update be')
-for i,l in enumerate(a:=[l.strip() for l in sh('dumpsys alarm').split('\n')]):
-    if 'MIDNIGHT' in l: print('   ',' / '.join(a[max(0,i-1):i+4])[:500])
+    clock('2027-01-20 09:00:00')
+    print('== 6. hidden in v1.5 stays hidden')
+    adb('uninstall',L); install(OLD); bind()
+    host('-f 0x20000000 --es title בדיקה --es date 2027-01-20')
+    check('v1.5 the day', widget(), 'היום: בדיקה')
+    for i,l in enumerate(a:=[l.strip() for l in sh('dumpsys alarm').split('\n')]):
+        if 'MIDNIGHT' in l: print('    old:',' / '.join(a[max(0,i-1):i+4])[:500])
+    choose('מוסתר'); check('v1.5 hidden', widget(), None)
+    install(NEW); check('hidden after update', widget(), None); check('settings after update', open_row()[1], 'מוסתר')
+else:
+    install(NEW); adb('install','-r',HOST,t=300); bind()
+    host('-f 0x20000000 --es title בדיקה --es date 2027-01-20')
+    print('== 4. real midnights, app closed')
+    def midnight(day, nxt, before, after, asleep=False):
+        clock(day+' 23:59:15'); check(day+' 23:59', widget(), before)
+        sh('am kill '+L)
+        if asleep: sh('input keyevent 26')
+        a=[l.strip() for l in sh('dumpsys alarm').split('\n')]
+        for i,l in enumerate(a):
+            if 'MIDNIGHT' in l: print('   alarm:',' / '.join(a[max(0,i-1):i+3])[:400]); break
+        for _ in range(30):
+            time.sleep(8)
+            if re.search(r'\b00:01:(1[5-9]|[2-5])|\b00:0[2-9]:\d\d',sh('date')): break
+        if asleep: sh('input keyevent 26'); sh('input keyevent 82'); time.sleep(12)
+        print('  now',sh('date').strip()); check(nxt+' 00:01', widget(fresh=asleep), after)
+    midnight('2027-01-18','2027-01-19',None,'מחר: בדיקה'); shot('5-tomorrow')
+    midnight('2027-01-19','2027-01-20','מחר: בדיקה','היום: בדיקה'); shot('6-today')
+    midnight('2027-01-20','2027-01-21','היום: בדיקה',None,asleep=True); shot('7-after')
+    clock('2027-01-19 09:00:00'); choose('יום האירוע בלבד'); check('day only, day before', widget(), None)
+    clock('2027-01-20 09:00:00'); check('day only, the day', widget(), 'היום: בדיקה')
+    clock('2027-01-20 09:00:00')
+    print('== 5. a day ahead: how late may the midnight update be')
+    for i,l in enumerate(a:=[l.strip() for l in sh('dumpsys alarm').split('\n')]):
+        if 'MIDNIGHT' in l: print('   ',' / '.join(a[max(0,i-1):i+4])[:500])
 
-print('== 6. hidden in v1.5 stays hidden')
-adb('uninstall',L); install(OLD); bind()
-host('-f 0x20000000 --es title בדיקה --es date 2027-01-20')
-check('v1.5 the day', widget(), 'היום: בדיקה')
-for i,l in enumerate(a:=[l.strip() for l in sh('dumpsys alarm').split('\n')]):
-    if 'MIDNIGHT' in l: print('    old:',' / '.join(a[max(0,i-1):i+4])[:500])
-choose('מוסתר'); check('v1.5 hidden', widget(), None)
-install(NEW); check('hidden after update', widget(), None); check('settings after update', open_row()[1], 'מוסתר')
 print('== crashes'); c=[l for l in sh('logcat -d').split('\n') if 'FATAL EXCEPTION' in l or ('Process: '+L in l)]
 check('no crash', [l for l in c if L in l], [])
 print('RESULT', 'FAILED '+str(fails) if fails else 'ALL PASSED'); sys.exit(1 if fails else 0)
