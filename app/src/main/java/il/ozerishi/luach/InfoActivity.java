@@ -154,7 +154,7 @@ public class InfoActivity extends Base {
             if (a != null) amud = StudyCalendar.amudText(a);
         }
         if (amud != null) line(learn, "עמוד יומי (דרשו)", amud);
-        if (dirshu != null) line(learn, "דף יומי בהלכה (דרשו)", dirshu[1].length() > 0 ? "משנה ברורה " + dirshu[1] : "אין שיעור חדש");
+        if (dirshu != null) line(learn, "דף יומי בהלכה (דרשו)", dirshu[1].length() > 0 ? dirshu[1] : "אין שיעור חדש");
         String yer = Limud.yerushalmi(rd);
         if (yer != null) line(learn, "דף יומי ירושלמי", yer);
         String mishna = Limud.mishnaYomit(rd);
