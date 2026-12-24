@@ -218,9 +218,9 @@ public class SettingsActivity extends Base {
                 Widget.updateAll(a);
             }
         });
-        choice("האירוע הקרוב בווידג'ט", new String[]{"מוצג", "מוסתר"}, Prefs.widgetNext(a) ? 0 : 1, new Setter() {
+        choice("האירוע הקרוב בווידג'ט", Prefs.WIDGET_NEXT_NAMES, Prefs.widgetNext(a), new Setter() {
             @Override public void set(int v) {
-                Prefs.setWidgetNext(a, v == 0);
+                Prefs.setWidgetNext(a, v);
                 Widget.updateAll(a);
             }
         });

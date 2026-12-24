@@ -80,6 +80,23 @@ public class BackupTest {
         assertEquals(1L, d.settings.get("adar_yahrzeit"));
     }
 
+    /** גיבוי מגרסה ישנה (האירוע בווידג'ט מוצג/מוסתר) מתורגם לבחירה החדשה; גיבוי חדש נשאר כמו שהוא. */
+    @Test public void oldWidgetSetting() {
+        Map<String, Object> st = new LinkedHashMap<>();
+        st.put("widget_next", false);
+        assertEquals((long) Prefs.NEXT_HIDDEN, parsed(st).get("widget_when"));
+        st.put("widget_next", true);
+        assertEquals((long) Prefs.NEXT_DAY_BEFORE, parsed(st).get("widget_when"));
+        st.put("widget_when", (long) Prefs.NEXT_ALWAYS);
+        assertEquals((long) Prefs.NEXT_ALWAYS, parsed(st).get("widget_when"));
+        assertEquals(null, parsed(new LinkedHashMap<String, Object>()).get("widget_when"));
+        assertEquals(true, Arrays.asList(Backup.INT_KEYS).contains("widget_when"));
+    }
+
+    private static Map<String, Object> parsed(Map<String, Object> st) {
+        return Backup.parse(Backup.build(new ArrayList<Event>(), st, "v1.5")).settings;
+    }
+
     @Test public void eventFieldParsing() {
         assertEquals(-1, Event.parseIso("2027-02-31"));
         assertEquals(HebDate.fixedFromGregorian(2027, 2, 28), Event.parseIso("2027-02-28"));

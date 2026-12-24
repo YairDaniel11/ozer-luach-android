@@ -11,6 +11,7 @@ import android.os.Build;
 import android.widget.RemoteViews;
 
 import java.util.Calendar;
+import java.util.List;
 
 /**
  * וידג'ט: התאריך העברי, היום (חג או פרשת השבוע), והאירוע הקרוב.
@@ -57,24 +58,30 @@ public class Widget extends AppWidgetProvider {
         if (extra != null) day = extra + " · " + day;
         String next = "";
         try {
-            Rules.Settings s = Prefs.rules(c);
-            long best = -1;
-            Event be = null;
-            for (Event e : Store.get(c).all()) {
-                long n = Rules.next(e, today, s);
-                if (n >= 0 && (best < 0 || n < best)) {
-                    best = n;
-                    be = e;
-                }
-            }
-            if (be != null) {
-                String when = best == today ? "היום" : best == today + 1 ? "מחר" : "בעוד " + (best - today) + " ימים";
-                next = when + ": " + Rules.label(be, best);
-            }
+            next = nextText(Store.get(c).all(), today, Prefs.rules(c), Prefs.widgetNext(c));
         } catch (Throwable t) {
             Files.log("וידג'ט: " + t);
         }
         return new String[]{d.heb.toString(), day, next};
+    }
+
+    /** שורת האירוע הקרוב, או ריק כשאין אירוע או שהוא רחוק מהמותר לפי show (Prefs.NEXT_*). */
+    static String nextText(List<Event> events, long today, Rules.Settings s, int show) {
+        if (show == Prefs.NEXT_HIDDEN) return "";
+        long best = -1;
+        Event be = null;
+        for (Event e : events) {
+            long n = Rules.next(e, today, s);
+            if (n >= 0 && (best < 0 || n < best)) {
+                best = n;
+                be = e;
+            }
+        }
+        if (be == null) return "";
+        if (show == Prefs.NEXT_DAY && best > today) return "";
+        if (show == Prefs.NEXT_DAY_BEFORE && best > today + 1) return "";
+        String when = best == today ? "היום" : best == today + 1 ? "מחר" : "בעוד " + (best - today) + " ימים";
+        return when + ": " + Rules.label(be, best);
     }
 
     /** רקעים לבחירה בהגדרות (Prefs.WIDGET_BG_NAMES), וצבעי הכתב לכל אחד: {תאריך, יום, אירוע}. */
@@ -98,7 +105,16 @@ public class Widget extends AppWidgetProvider {
         v.setTextViewTextSize(R.id.w_heb, android.util.TypedValue.COMPLEX_UNIT_SP, SIZE[sz][0]);
         v.setTextViewTextSize(R.id.w_day, android.util.TypedValue.COMPLEX_UNIT_SP, SIZE[sz][1]);
         v.setTextViewTextSize(R.id.w_next, android.util.TypedValue.COMPLEX_UNIT_SP, SIZE[sz][1]);
-        v.setViewVisibility(R.id.w_next, hasNext && Prefs.widgetNext(c) ? android.view.View.VISIBLE : android.view.View.GONE);
+        v.setViewVisibility(R.id.w_next, hasNext ? android.view.View.VISIBLE : android.view.View.GONE);
+    }
+
+    /**
+     * בזמן מדויק: set() רגיל מ-4.4 והלאה רשאי לאחר בשעות, ואז האירוע של אתמול נשאר בווידג'ט.
+     * RTC בלי WAKEUP - לא מעיר את המכשיר; אם הוא ישן, מתעדכן כשהמסך נדלק.
+     */
+    private static void setMidnight(AlarmManager am, long at, PendingIntent pi) {
+        if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.setWindow(AlarmManager.RTC, at, 10 * 60000L, pi);
+        else am.setExact(AlarmManager.RTC, at, pi);
     }
 
     static void updateAll(Context c) {
@@ -125,7 +141,7 @@ public class Widget extends AppWidgetProvider {
             n.set(Calendar.MINUTE, 1);
             n.set(Calendar.SECOND, 0);
             AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-            if (am != null) am.set(AlarmManager.RTC, n.getTimeInMillis(), midnight(c));
+            if (am != null) setMidnight(am, n.getTimeInMillis(), midnight(c));
         } catch (Throwable t) {
             Files.log("וידג'ט: " + t);
         }

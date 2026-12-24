@@ -26,7 +26,7 @@ final class Backup {
     /** הגדרות שנכנסות לגיבוי (כולן int/boolean). מצב המכשיר (בדיקת עדכון, תזכורת אחרונה, לוח מערכת) - לא. */
     static final String[] INT_KEYS = {"palette", "mode", "size", "city", "candles", "adar_yahrzeit", "adar_other", "day30",
             "morning", "evening", "morning_min", "evening_min", "device",
-            "widget_bg", "widget_size", "new_remind_min"};
+            "widget_bg", "widget_size", "widget_when", "new_remind_min"};
     static final String[] BOOL_KEYS = {"greg_mode", "auto_update", "auto_backup", "widget_next", "ask_remind"};
 
     static final class Data {
@@ -73,6 +73,11 @@ final class Backup {
         Object st = root.get("settings");
         if (st instanceof Map) {
             for (Map.Entry<?, ?> en : ((Map<?, ?>) st).entrySet()) d.settings.put(String.valueOf(en.getKey()), en.getValue());
+        }
+        // גיבוי מגרסה ישנה: האירוע בווידג'ט היה רק מוצג/מוסתר
+        Object shown = d.settings.get("widget_next");
+        if (shown instanceof Boolean && !d.settings.containsKey("widget_when")) {
+            d.settings.put("widget_when", (long) Prefs.oldWidgetNext((Boolean) shown));
         }
         return d;
     }
@@ -171,6 +176,7 @@ final class Backup {
             ed.apply();
         }
         Alarms.schedule(c);
+        Widget.updateAll(c);
         return "שוחזרו " + added + " אירועים חדשים" + (updated > 0 ? " ועודכנו " + updated : "")
                 + (d.skipped > 0 ? " (" + d.skipped + " לא נקראו)" : "") + ".";
     }

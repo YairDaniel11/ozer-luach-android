@@ -63,8 +63,19 @@ final class Prefs {
     static void setWidgetBg(Context c, int v) { sp(c).edit().putInt("widget_bg", v).apply(); }
     static int widgetSize(Context c) { return clamp(sp(c).getInt("widget_size", 1), WIDGET_SIZE_NAMES.length); }
     static void setWidgetSize(Context c, int v) { sp(c).edit().putInt("widget_size", v).apply(); }
-    static boolean widgetNext(Context c) { return sp(c).getBoolean("widget_next", true); }
-    static void setWidgetNext(Context c, boolean v) { sp(c).edit().putBoolean("widget_next", v).apply(); }
+    /** מתי האירוע הקרוב מופיע בווידג'ט. */
+    static final int NEXT_DAY = 0, NEXT_DAY_BEFORE = 1, NEXT_ALWAYS = 2, NEXT_HIDDEN = 3;
+    static final String[] WIDGET_NEXT_NAMES = {"יום האירוע בלבד", "יום האירוע ויום לפניו", "תמיד", "מוסתר"};
+    /** "widget_next" הוא המפתח הישן (מוצג/מוסתר): מי שהסתיר נשאר מוסתר, והשאר עוברים לברירת המחדל. */
+    static int widgetNext(Context c) {
+        SharedPreferences p = sp(c);
+        int v = p.getInt("widget_when", oldWidgetNext(p.getBoolean("widget_next", true)));
+        return v < 0 || v >= WIDGET_NEXT_NAMES.length ? NEXT_DAY_BEFORE : v;
+    }
+    static int oldWidgetNext(boolean shown) { return shown ? NEXT_DAY_BEFORE : NEXT_HIDDEN; }
+    static void setWidgetNext(Context c, int v) {
+        sp(c).edit().putInt("widget_when", v).putBoolean("widget_next", v != NEXT_HIDDEN).apply();
+    }
 
     /** חבילת אפליקציית הלוח העברי לייבוא (ריק = HebQin). תלוי מכשיר - לא בגיבוי. */
     static String hebqinPkg(Context c) { return sp(c).getString("hebqin_pkg", ""); }
