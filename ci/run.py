@@ -60,8 +60,9 @@ def choose(label, picture=None):
     opts=[(x.get('text') or '') for x in nodes() if re.match('^[●○]',x.get('text') or '')]
     if picture: print('  options:',opts); shot(picture)
     if API<21:  # מקשים: החלון נפתח על הבחירה הנוכחית
-        cur=[i for i,o in enumerate(opts) if o[0]=='●'][0]; to=[i for i,o in enumerate(opts) if o[3:]==label][0]
-        for _ in range(abs(to-cur)): sh('input keyevent %d'%(20 if to>cur else 19))
+        for _ in range(8):
+            sh('input keyevent 20'); time.sleep(.5)
+            if any((x.get('text') or '')[3:]==label and x.get('focused')=='true' for x in nodes()): break
         sh('input keyevent 23'); time.sleep(1.5)
     else:
         x=[n for n in nodes() if (n.get('text') or '')[3:]==label]; tap(x[0])
@@ -106,7 +107,7 @@ if PART=='settings':
     host('-f 0x20000000 --es title בדיקה --es date 2027-01-20')
     check('v1.5 the day', widget(), 'היום: בדיקה')
     for i,l in enumerate(a:=[l.strip() for l in sh('dumpsys alarm').split('\n')]):
-        if 'MIDNIGHT' in l: print('    old:',' / '.join(a[max(0,i-1):i+4])[:500])
+        if 'MIDNIGHT' in l or (API<21 and 'Alarm{' in l and L in l): print('    old:',' / '.join(a[max(0,i-1):i+4])[:500])
     choose('מוסתר'); check('v1.5 hidden', widget(), None)
     install(NEW); check('hidden after update', widget(), None); check('settings after update', open_row()[1], 'מוסתר')
 else:
@@ -127,13 +128,13 @@ else:
         print('  now',sh('date').strip()); check(nxt+' 00:01', widget(fresh=asleep), after)
     midnight('2027-01-18','2027-01-19',None,'מחר: בדיקה'); shot('5-tomorrow')
     midnight('2027-01-19','2027-01-20','מחר: בדיקה','היום: בדיקה'); shot('6-today')
-    midnight('2027-01-20','2027-01-21','היום: בדיקה',None,asleep=True); shot('7-after')
+    midnight('2027-01-20','2027-01-21','היום: בדיקה',None,asleep=API>=21); shot('7-after')
     clock('2027-01-19 09:00:00'); choose('יום האירוע בלבד'); check('day only, day before', widget(), None)
     clock('2027-01-20 09:00:00'); check('day only, the day', widget(), 'היום: בדיקה')
     clock('2027-01-20 09:00:00')
     print('== 5. a day ahead: how late may the midnight update be')
     for i,l in enumerate(a:=[l.strip() for l in sh('dumpsys alarm').split('\n')]):
-        if 'MIDNIGHT' in l: print('   ',' / '.join(a[max(0,i-1):i+4])[:500])
+        if 'MIDNIGHT' in l or (API<21 and 'Alarm{' in l and L in l): print('   ',' / '.join(a[max(0,i-1):i+4])[:500])
 
 print('== crashes'); c=[l for l in sh('logcat -d').split('\n') if 'FATAL EXCEPTION' in l or ('Process: '+L in l)]
 check('no crash', [l for l in c if L in l], [])

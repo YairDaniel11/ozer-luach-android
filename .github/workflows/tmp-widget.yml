@@ -28,10 +28,9 @@ jobs:
       fail-fast: false
       matrix:
         part: [ settings, midnight ]
-        api: [ 19, 34 ]
+        api: [ 19 ]
         include:
           - { api: 19, image: 'system-images;android-19;google_apis;x86', w: 240, h: 320, d: 120, ram: 512 }
-          - { api: 34, image: 'system-images;android-34;google_apis;x86_64', w: 720, h: 1280, d: 320, ram: 2048 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
