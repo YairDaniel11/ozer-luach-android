@@ -1,0 +1,57 @@
+name: tmp widget check
+on:
+  push:
+    branches: [ widget-next-test ]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - run: |
+          sed -i "s/versionCode [0-9]*/versionCode 99/;s/versionName \"[^\"]*\"/versionName \"v1.99\"/" app/build.gradle
+          gradle :app:testDebugUnitTest :app:assembleDebug :wtest:assembleDebug --no-daemon
+          mkdir apks; cp app/build/outputs/apk/debug/*.apk apks/new.apk; cp wtest/build/outputs/apk/debug/*.apk apks/wtest.apk
+          curl -sSfL -o apks/old.apk https://github.com/YairDaniel11/ozer-luach-android/releases/download/v1.5/ozer-luach.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apks, path: apks, retention-days: 3 }
+  device:
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 19, image: 'system-images;android-19;google_apis;x86', w: 240, h: 320, d: 120, ram: 512 }
+          - { api: 34, image: 'system-images;android-34;google_apis;x86_64', w: 720, h: 1280, d: 320, ram: 2048 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/download-artifact@v4
+        with: { name: apks }
+      - name: emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          S=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | $S/sdkmanager "emulator" "platform-tools" "${{ matrix.image }}" > /dev/null
+          echo no | $S/avdmanager create avd -n t -k "${{ matrix.image }}" --force
+          C=$(find ~ -path '*t.avd/config.ini' 2>/dev/null | head -1); echo "$C"
+          sed -i '/^hw.lcd\|^hw.ramSize\|^hw.keyboard\|^skin/d' "$C"
+          printf 'hw.lcd.width=%s\nhw.lcd.height=%s\nhw.lcd.density=%s\nhw.ramSize=%s\nhw.keyboard=yes\nhw.dPad=yes\nskin.name=%sx%s\nskin.path=_no_skin\n' ${{ matrix.w }} ${{ matrix.h }} ${{ matrix.d }} ${{ matrix.ram }} ${{ matrix.w }} ${{ matrix.h }} >> "$C"
+          nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -timezone Asia/Jerusalem > emu.log 2>&1 &
+          $ANDROID_HOME/platform-tools/adb wait-for-device
+          for i in $(seq 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 5; done
+          sleep 20; tail -5 emu.log
+      - name: check
+        run: PYTHONIOENCODING=utf-8 python3 -u ci/run.py ${{ matrix.api }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'out-${{ matrix.api }}', path: out, retention-days: 3 }
