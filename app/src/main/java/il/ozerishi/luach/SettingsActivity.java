@@ -1,6 +1,7 @@
 package il.ozerishi.luach;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
@@ -11,6 +12,8 @@ import android.widget.ScrollView;
 public class SettingsActivity extends Base {
     /** extra: true = מסך הגדרות האירועים החוזרים בלבד (נפתח מכפתור בהגדרות). */
     static final String EXTRA_RECURRING = "recurring";
+    /** בחירת קובץ גיבוי בבוחר הקבצים של המערכת. */
+    private static final int REQ_RESTORE_FILE = 10;
     LinearLayout list;
     private ScrollView sv;
     private boolean recurringPage;
@@ -25,6 +28,27 @@ public class SettingsActivity extends Base {
         sv.addView(list);
         root.addView(sv, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         build();
+        // אחרי שינוי מראה (המסך נוצר מחדש) - המיקוד חוזר לשורה שנבחרה, ולא לראש ההגדרות
+        int idx = b != null ? b.getInt(STATE_FOCUS, -1) : -1;
+        if (idx >= 0 && idx < list.getChildCount() && list.getChildAt(idx).isFocusable()) list.getChildAt(idx).requestFocus();
+    }
+
+    private static final String STATE_FOCUS = "focus";
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        View f = getCurrentFocus();
+        out.putInt(STATE_FOCUS, f != null ? list.indexOfChild(f) : -1);
+    }
+
+    /** חזרה מרשימת האירועים או מהגדרות האירועים החוזרים - מספר האירועים וההגדרות מתעדכנים. */
+    @Override protected void onRestart() {
+        super.onRestart();
+        rebuild();
+    }
+
+    @Override String screenKey() {
+        return recurringPage ? "settings:recurring" : "settings";
     }
 
     interface Setter {
@@ -123,6 +147,35 @@ public class SettingsActivity extends Base {
             }
         });
 
+        // אירוע חדש: באיזו שעה ההתראה (בחירת המשתמש), והאם החלונית קופצת אחרי ההערה
+        int nr = Prefs.newRemindMin(a);
+        item(list, "שעת התראה באירוע חדש", nr < 0 ? "בבוקר / בערב שלפני (לפי השעות למעלה)" : Zmanim.hm(nr) + " ביום האירוע",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        final int cur = Prefs.newRemindMin(a);
+                        ui.choose("שעת התראה באירוע חדש", new String[]{"שעה שאבחר", "בבוקר / בערב שלפני (לפי השעות למעלה)"},
+                                cur < 0 ? 1 : 0, new Ui.OnChoose() {
+                                    @Override public void onChoose(int i) {
+                                        if (i == 1) {
+                                            Prefs.setNewRemindMin(a, -1);
+                                            rebuild();
+                                            return;
+                                        }
+                                        ui.timePicker("שעת התראה באירוע חדש", cur < 0 ? Prefs.morningMin(a) : cur, null, new Ui.OnTime() {
+                                            @Override public void on(int minutes) {
+                                                Prefs.setNewRemindMin(a, minutes);
+                                                rebuild();
+                                            }
+                                        }, null);
+                                    }
+                                });
+                    }
+                });
+        choice("בחירת שעת ההתראה באירוע חדש", new String[]{"חלונית קופצת כשיורדים מההערה", "רק בלחיצה על \"שעת התראה\""},
+                Prefs.askRemind(a) ? 0 : 1, new Setter() {
+                    @Override public void set(int v) { Prefs.setAskRemind(a, v == 0); }
+                });
+
         list.addView(ui.section("מראה"));
         choice("תצוגה בפתיחה", Prefs.START_NAMES, Prefs.gregMode(a) ? 1 : 0, new Setter() {
             @Override public void set(int v) { Prefs.setGregMode(a, v == 1); }
@@ -150,6 +203,26 @@ public class SettingsActivity extends Base {
         });
         choice("סוג המכשיר", Prefs.DEVICE_NAMES, Prefs.device(a), new Setter() {
             @Override public void set(int v) { Prefs.setDevice(a, v); }
+        });
+
+        list.addView(ui.section("וידג'ט"));
+        choice("רקע הווידג'ט", Prefs.WIDGET_BG_NAMES, Prefs.widgetBg(a), new Setter() {
+            @Override public void set(int v) {
+                Prefs.setWidgetBg(a, v);
+                Widget.updateAll(a);
+            }
+        });
+        choice("גודל הכתב בווידג'ט", Prefs.WIDGET_SIZE_NAMES, Prefs.widgetSize(a), new Setter() {
+            @Override public void set(int v) {
+                Prefs.setWidgetSize(a, v);
+                Widget.updateAll(a);
+            }
+        });
+        choice("האירוע הקרוב בווידג'ט", Prefs.WIDGET_NEXT_NAMES, Prefs.widgetNext(a), new Setter() {
+            @Override public void set(int v) {
+                Prefs.setWidgetNext(a, v);
+                Widget.updateAll(a);
+            }
         });
 
         buildData();
@@ -208,10 +281,11 @@ public class SettingsActivity extends Base {
             @Override public void onClick(View v) {
                 if (needStorage()) return;
                 final java.io.File f = Backup.file(a);
-                final java.io.File prev = new java.io.File(f.getParentFile(), Backup.PREV);
+                final java.io.File prev = Backup.prevFile(a);
                 int n = Backup.countIn(f), p = Backup.countIn(prev);
                 if (n < 0 && p < 0) {
-                    ui.message("שחזור", "לא נמצא גיבוי ב:\n" + f.getAbsolutePath());
+                    ui.message("שחזור", "לא נמצא גיבוי ב:\n" + f.getAbsolutePath()
+                            + "\n\nאפשר לבחור קובץ ב\"שחזור מקובץ אחר\".");
                     return;
                 }
                 String[] items = {"הגיבוי האחרון (" + Math.max(n, 0) + " אירועים)", "הגיבוי הקודם (" + Math.max(p, 0) + " אירועים)"};
@@ -223,6 +297,11 @@ public class SettingsActivity extends Base {
                 });
             }
         });
+        item(list, "שחזור מקובץ אחר", "בחירת קובץ גיבוי, למשל מ-Documents/Ozer אחרי התקנה מחדש.", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!SharedBackup.pick(a, REQ_RESTORE_FILE)) ui.message("שחזור", "אין במכשיר אפליקציה לבחירת קבצים.");
+            }
+        });
         buildMore();
     }
 
@@ -230,7 +309,10 @@ public class SettingsActivity extends Base {
     void buildMore() {
         final Activity a = this;
         list.addView(ui.section("ייבוא וייצוא"));
-        item(list, "ייבוא מ-HebQin (הלוח העברי המקורי)", HebQin.installed(a) ? "תצוגה מקדימה לפני הייבוא; ייבוא חוזר לא מכפיל" : "HebQin לא מותקן",
+        item(list, "אפליקציית הלוח העברי", HebQin.name(a) + "\nבמכשירים שבהם הלוח העברי בשם אחר - לבחור אותו כאן", new View.OnClickListener() {
+            @Override public void onClick(View v) { chooseHebApp(); }
+        });
+        item(list, "ייבוא מ-" + HebQin.name(a) + " (הלוח העברי המקורי)", HebQin.installed(a) ? "תצוגה מקדימה לפני הייבוא; ייבוא חוזר לא מכפיל" : HebQin.name(a) + " לא מותקן",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { HebQin.importWithPreview(SettingsActivity.this); }
                 });
@@ -251,9 +333,33 @@ public class SettingsActivity extends Base {
             @Override public void onClick(View v) { calendar(true); }
         });
         item(list, "הסרת הייצוא מיומן המערכת", "מוחק מהיומן של הטלפון את הלוח שנוצר בייצוא. האירועים כאן נשארים.", new View.OnClickListener() {
-            @Override public void onClick(View v) { calendar(false); }
+            @Override public void onClick(View v) {
+                ui.confirm("הסרה מיומן המערכת", "למחוק מהיומן של הטלפון את הלוח שנוצר בייצוא? האירועים כאן נשארים.",
+                        "הסרה", "ביטול", new Runnable() {
+                            @Override public void run() { calendar(false); }
+                        }, null);
+            }
         });
         buildRoot();
+    }
+
+    /** בחירת אפליקציית הלוח העברי: HebQin, או אחת מהאפליקציות במכשיר (לוחות שנה קודם). */
+    void chooseHebApp() {
+        final java.util.List<String[]> apps = HebQin.candidates(this);
+        String cur = HebQin.pkg(this);
+        String[] names = new String[apps.size() + 1];
+        names[0] = "HebQin (ברירת המחדל)";
+        int sel = HebQin.PKG.equals(cur) ? 0 : -1;
+        for (int i = 0; i < apps.size(); i++) {
+            names[i + 1] = apps.get(i)[0];
+            if (sel < 0 && apps.get(i)[1].equals(cur)) sel = i + 1;
+        }
+        ui.choose("אפליקציית הלוח העברי", names, Math.max(0, sel), new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                Prefs.setHebqinPkg(SettingsActivity.this, i == 0 ? "" : apps.get(i - 1)[1]);
+                rebuild();
+            }
+        });
     }
 
     /** root (רשות): גיבוי והשבתה של HebQin. מוצג רק כש-HebQin מותקן. */
@@ -359,6 +465,30 @@ public class SettingsActivity extends Base {
         return true;
     }
 
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_RESTORE_FILE || res != RESULT_OK || data == null || data.getData() == null) return;
+        try {
+            final String text = SharedBackup.readPicked(this, data.getData());
+            Backup.Data d = Backup.parse(text); // בדיקה לפני השאלה
+            final Activity a = this;
+            ui.choose("שחזור (" + d.events.size() + " אירועים)", new String[]{"אירועים בלבד", "אירועים והגדרות"}, 0, new Ui.OnChoose() {
+                @Override public void onChoose(int i) {
+                    String msg;
+                    try {
+                        msg = Backup.restoreText(a, text, i == 1);
+                    } catch (Throwable t) {
+                        msg = "השחזור נכשל: " + t.getMessage();
+                    }
+                    ui.message("שחזור", msg);
+                    rebuild();
+                }
+            });
+        } catch (Throwable t) {
+            ui.message("השחזור נכשל", String.valueOf(t.getMessage()));
+        }
+    }
+
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         if (code == 3) {
             boolean ok = results.length == 2 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -366,6 +496,12 @@ public class SettingsActivity extends Base {
             if (ok) calendar(pendingExport);
             else ui.message("יומן המערכת", "בלי הרשאה ליומן אי אפשר לייצא אליו.");
             return;
+        }
+        if (code == 2) {
+            // needStorage: הפעולה עצמה לא רצה - צריך ללחוץ עליה שוב
+            boolean ok = results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if (ok) toast("ההרשאה ניתנה - אפשר ללחוץ שוב על הפעולה");
+            else ui.message("הרשאת אחסון", "בלי הרשאה לאחסון אי אפשר לשמור או לקרוא את קובץ הגיבוי.");
         }
         rebuild();
     }

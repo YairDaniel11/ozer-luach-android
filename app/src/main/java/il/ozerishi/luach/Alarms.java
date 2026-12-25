@@ -25,6 +25,13 @@ final class Alarms {
     private Alarms() { }
 
     static final String ACTION_FIRE = "il.ozerishi.luach.REMIND";
+    /** ההתראה נסגרה (החלקה) - מנקים את רשימת התזכורות שבה. */
+    static final String ACTION_SEEN = "il.ozerishi.luach.REMIND_SEEN";
+    /** extra בפתיחה מההתראה: מסך שנפתח ממנה מנקה את הרשימה (Base). */
+    static final String EXTRA_SEEN = "remindSeen";
+    /** כל התזכורות בהתראה אחת (סמל אחד בשורת ההתראות), עם רשימה כשיש כמה. */
+    private static final int NOTIFY_ID = 1;
+    private static final int MAX_LINES = 10;
     private static final String CHANNEL = "reminders";
     private static final long MISSED = 12 * 3600 * 1000L;
 
@@ -76,6 +83,11 @@ final class Alarms {
 
     /** הרגע של תזכורת מסוג which למופע occ. */
     static long at(Event e, long occ, int which, Times t) {
+        if (e.remindMin >= 0) {
+            // שעת התראה שנבחרה לאירוע: באותו יום / יום לפני / שבוע לפני, בשעה הזו
+            long day = which == Event.R_EVENING ? occ - 1 : which == Event.R_WEEK ? occ - 7 : occ;
+            return moment(day, e.remindMin);
+        }
         if (which == Event.R_EVENING) {
             long day = occ - 1;
             int m = t.eveningMin;
@@ -176,11 +188,7 @@ final class Alarms {
         long from = Math.max(last, now - MISSED), to = now + 60000;
         try {
             List<Due> l = due(Store.get(c).all(), from, to, Prefs.rules(c), times(c));
-            int n = 0;
-            for (Due d : l) {
-                if (n++ >= 10) break;
-                notify(c, d);
-            }
+            if (!l.isEmpty()) notify(c, l);
         } catch (Throwable t) {
             Files.log("שליחת תזכורות: " + t);
         }
@@ -188,7 +196,33 @@ final class Alarms {
         arm(c, to);
     }
 
-    private static void notify(Context c, Due d) {
+    private static android.content.SharedPreferences shown(Context c) {
+        return c.getSharedPreferences("luach_notify", Context.MODE_PRIVATE);
+    }
+
+    /** ההתראה נסגרה או נפתחה: הרשימה מתחילה מחדש בפעם הבאה. */
+    static void seen(Context c) {
+        shown(c).edit().remove("lines").apply();
+    }
+
+    /** התראה אחת לכל התזכורות: החדשות מצטרפות לאלה שעוד לא נקראו (עד 10). */
+    private static void notify(Context c, List<Due> l) {
+        List<String> lines = new ArrayList<>();
+        String old = shown(c).getString("lines", "");
+        for (String s : old.split("\n")) if (s.length() > 0) lines.add(s);
+        for (Due d : l) lines.add(d.text() + " · " + HebDate.of(HebDate.toCalendar(d.occ)));
+        while (lines.size() > MAX_LINES) lines.remove(0);
+        StringBuilder sb = new StringBuilder();
+        for (String s : lines) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(s);
+        }
+        shown(c).edit().putString("lines", sb.toString()).apply();
+        if (lines.size() == 1) notify(c, l.get(0), null);
+        else notify(c, l.get(l.size() - 1), lines);
+    }
+
+    private static void notify(Context c, Due d, List<String> lines) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         Notification.Builder b;
@@ -200,19 +234,32 @@ final class Alarms {
             b.setDefaults(Notification.DEFAULT_ALL);
             b.setPriority(Notification.PRIORITY_HIGH);
         }
-        int id = (int) (d.e.id * 4 + Integer.numberOfTrailingZeros(d.which));
-        Intent open = new Intent(c, DayActivity.class).putExtra(MainActivity.EXTRA_RD, d.occ)
+        // אחת - פותחת את היום של האירוע; כמה - את הלוח
+        Intent open = (lines == null ? new Intent(c, DayActivity.class).putExtra(MainActivity.EXTRA_RD, d.occ)
+                : new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                .putExtra(EXTRA_SEEN, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
-        String date = HebDate.of(HebDate.toCalendar(d.occ)) + " · " + DayInfo.greg(d.occ);
+        Intent gone = new Intent(c, Receiver.class).setAction(ACTION_SEEN);
         b.setSmallIcon(R.drawable.ic_notify)
-                .setContentTitle(d.text())
-                .setContentText(date + (d.e.note.length() > 0 ? " · " + d.e.note : ""))
                 .setAutoCancel(true)
-                .setContentIntent(PendingIntent.getActivity(c, id, open, flags));
+                .setContentIntent(PendingIntent.getActivity(c, 2, open, flags))
+                .setDeleteIntent(PendingIntent.getBroadcast(c, 3, gone, flags));
+        if (lines == null) {
+            String date = HebDate.of(HebDate.toCalendar(d.occ)) + " · " + DayInfo.greg(d.occ);
+            b.setContentTitle(d.text())
+                    .setContentText(date + (d.e.note.length() > 0 ? " · " + d.e.note : ""));
+        } else {
+            Notification.InboxStyle st = new Notification.InboxStyle();
+            for (int i = lines.size() - 1; i >= 0; i--) st.addLine(lines.get(i));
+            b.setContentTitle(lines.size() + " תזכורות לאירועים")
+                    .setContentText(lines.get(lines.size() - 1))
+                    .setNumber(lines.size())
+                    .setStyle(st);
+        }
         try {
-            nm.notify(id, b.build());
+            nm.notify(NOTIFY_ID, b.build());
         } catch (Throwable t) {
             Files.log("התראה: " + t);
         }
@@ -223,6 +270,10 @@ final class Alarms {
         @Override public void onReceive(Context c, Intent i) {
             Files.initLog(c);
             String a = i.getAction();
+            if (ACTION_SEEN.equals(a)) {
+                seen(c);
+                return;
+            }
             if (ACTION_FIRE.equals(a) || Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) {
                 fire(c);
             } else {

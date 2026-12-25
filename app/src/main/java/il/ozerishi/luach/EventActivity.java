@@ -19,11 +19,19 @@ import android.widget.TextView;
  */
 public class EventActivity extends Base {
     static final String EXTRA_ID = "id";
+    /** היום שממנו נפתח העורך (לשחזור המסך אחרי יציאה מהאפליקציה), או -1. */
+    static final String EXTRA_PARENT_RD = "parent_rd";
 
     private Event e;
     private boolean isNew;
     private LinearLayout form;
     private EditText title, note;
+    private TextView saveBtn;
+    /** חלונית שעת ההתראה כבר קפצה באירוע החדש הזה. */
+    private boolean askedRemind;
+    private static final String STATE_ASKED = "asked_remind";
+    /** האירוע כפי שנפתח - כדי לשאול לפני יציאה בלי שמירה. */
+    private Event orig;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -36,6 +44,8 @@ public class EventActivity extends Base {
             e = new Event();
             e.setBase(getIntent().getLongExtra(MainActivity.EXTRA_RD, MainActivity.today()));
             e.remind = Event.R_MORNING;
+            // שעת ההתראה שהמשתמש בחר בהגדרות (או -1 = בבוקר / בערב שלפני, כמו פעם)
+            e.remindMin = Prefs.newRemindMin(this);
         }
         topBar(isNew ? "אירוע חדש" : "עריכת אירוע", null);
         ScrollView sv = new ScrollView(this);
@@ -46,8 +56,77 @@ public class EventActivity extends Base {
 
         title = field("שם האירוע", e.title, false, 23);
         note = field("הערה", e.note, true, 17);
+        askedRemind = b != null && b.getBoolean(STATE_ASKED, false);
+        // אירוע חדש: כשיורדים מההערה לשורות שמתחתיה - חלונית בחירת שעת ההתראה, פעם אחת (לפי ההגדרות).
+        // בעריכת אירוע קיים - לא קופצת
+        if (isNew && Prefs.askRemind(this)) {
+            note.getViewTreeObserver().addOnGlobalFocusChangeListener(new android.view.ViewTreeObserver.OnGlobalFocusChangeListener() {
+                @Override public void onGlobalFocusChanged(View oldFocus, View newFocus) {
+                    if (askedRemind || oldFocus != note || newFocus == null || newFocus == title) return;
+                    askedRemind = true;
+                    note.post(new Runnable() {
+                        @Override public void run() {
+                            if (!isFinishing()) chooseRemindTime();
+                        }
+                    });
+                }
+            });
+        }
+        orig = e.copy();
         build();
         title.requestFocus();
+        // אנדרואיד 13+ עם חזרה חזויה (ברירת המחדל ב-targetSdk 36 מאנדרואיד 16) - onBackPressed לא נקרא
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    new android.window.OnBackInvokedCallback() {
+                        @Override public void onBackInvoked() { leave(); }
+                    });
+        }
+    }
+
+    /** חץ שמאלה או ימינה בשורות הטופס - ישר לכפתור השמירה למטה, בלי לגלול את כל ההגדרות. בשדה כתיבה - אחרי שהסמן הגיע לקצה. */
+    @Override public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {
+        if ((keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT || keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+                && saveBtn != null) {
+            View f = getCurrentFocus();
+            // מגיע לכאן רק מה שהשדה לא השתמש בו: בשדה כתיבה - כשהסמן כבר בקצה
+            if (f != null && f != saveBtn && f.getParent() == form) {
+                saveBtn.requestFocus();
+                return true;
+            }
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putBoolean(STATE_ASKED, askedRemind);
+    }
+
+    @Override public void onBackPressed() {
+        leave();
+    }
+
+    /** יש שינוי שלא נשמר (בשדות הכתיבה או בבחירות). */
+    private boolean dirty() {
+        return !title.getText().toString().trim().equals(orig.title.trim())
+                || !note.getText().toString().trim().equals(orig.note.trim())
+                || e.type != orig.type || e.kind != orig.kind || e.baseRd != orig.baseRd
+                || e.hm != orig.hm || e.hd != orig.hd || e.afterSunset != orig.afterSunset
+                || e.time != orig.time || e.remind != orig.remind || e.remindMin != orig.remindMin
+                || !e.kindName.equals(orig.kindName);
+    }
+
+    /** חזרה/ביטול: אם יש שינויים - שואלים לפני שהם הולכים לאיבוד. */
+    private void leave() {
+        if (!dirty()) {
+            finish();
+            return;
+        }
+        ui.confirm("יציאה בלי שמירה?", "השינויים באירוע לא יישמרו.", "יציאה בלי שמירה", "המשך עריכה",
+                new Runnable() {
+                    @Override public void run() { finish(); }
+                }, null);
     }
 
     private EditText field(String hint, String value, boolean multi, float sp) {
@@ -79,7 +158,7 @@ public class EventActivity extends Base {
         // שם האירוע - גדול ולא צמוד לפס העליון; ההערה מיד מתחתיו
         addField(title, 18);
         addField(note, 2);
-        String more = Event.KIND_NAMES[e.kind] + " · " + Event.TYPE_NAMES[e.type] + " · " + (e.time < 0 ? "כל היום" : Event.timeText(e.time));
+        String more = e.kindLabel() + " · " + Event.TYPE_NAMES[e.type] + " · " + (e.time < 0 ? "כל היום" : Event.timeText(e.time));
         item(form, "סוג, חזרה ושעה", more, new View.OnClickListener() {
             @Override public void onClick(View v) { options(); }
         });
@@ -90,16 +169,13 @@ public class EventActivity extends Base {
             @Override public void onClick(View v) { chooseDate(); }
         });
         form.addView(ui.section("התראות"));
-        for (int i = 0; i < Event.REMIND_NAMES.length; i++) {
-            final int bit = 1 << i;
-            boolean on = (e.remind & bit) != 0;
-            item(form, (on ? "☑  " : "☐  ") + Event.REMIND_NAMES[i], null, new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    e.remind ^= bit;
-                    rebuild();
-                }
-            });
-        }
+        item(form, "שעת התראה", e.remindMin < 0 ? "לפי ההגדרות (בבוקר / בערב שלפני)" : Event.timeText(e.remindMin),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { chooseRemindTime(); }
+                });
+        View last = item(form, "מתי", whenText(e.remind), new View.OnClickListener() {
+            @Override public void onClick(View v) { chooseWhen(); }
+        });
         long next = Rules.next(e, MainActivity.today(), Prefs.rules(this));
         TextView nx = ui.text(next < 0 ? "אין מופע בשלוש השנים הקרובות" : "המופע הקרוב: " + DayInfo.of(next).title() + " · " + DayInfo.greg(next),
                 14, ui.onSurfaceVariant, false);
@@ -108,12 +184,16 @@ public class EventActivity extends Base {
 
         // שמירה משמאל, ביטול מימין, ובאירוע קיים - מחיקה באמצע; שווה בשווה על כל הרוחב
         TextView save = ui.filled("שמירה");
+        save.setId(View.generateViewId());
+        saveBtn = save;
+        // מהשורה האחרונה למטה - ישר לשמירה (ולא לביטול שבצד)
+        last.setNextFocusDownId(save.getId());
         save.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { save(); }
         });
         TextView cancel = ui.tonal("ביטול");
         cancel.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { finish(); }
+            @Override public void onClick(View v) { leave(); }
         });
         if (isNew) {
             form.addView(ui.pair(save, cancel));
@@ -133,6 +213,60 @@ public class EventActivity extends Base {
         if (idx >= 0 && idx < form.getChildCount()) form.getChildAt(idx).requestFocus();
     }
 
+    // ---------- התראות ----------
+
+    private static final int[] WHEN_MASKS = {0, Event.R_MORNING, Event.R_EVENING, Event.R_WEEK,
+            Event.R_MORNING | Event.R_EVENING, Event.R_MORNING | Event.R_WEEK, Event.R_EVENING | Event.R_WEEK,
+            Event.R_MORNING | Event.R_EVENING | Event.R_WEEK};
+
+    /** שמות הימים: עם שעת התראה - "ביום האירוע / יום לפני"; בלעדיה - לפי ההגדרות "בבוקר היום / בערב שלפני". */
+    private String[] whenNames() {
+        return e.remindMin < 0 ? Event.REMIND_NAMES : new String[]{"ביום האירוע", "יום לפני", "שבוע לפני"};
+    }
+
+    private String whenText(int mask) {
+        if (mask == 0) return "בלי התראה";
+        String[] n = whenNames();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < n.length; i++) {
+            if ((mask & (1 << i)) == 0) continue;
+            if (sb.length() > 0) sb.append(" + ");
+            sb.append(n[i]);
+        }
+        return sb.toString();
+    }
+
+    private void chooseRemindTime() {
+        int start = e.remindMin >= 0 ? e.remindMin : e.time >= 0 ? Math.max(0, e.time - 60) : Prefs.morningMin(this);
+        ui.timePicker("באיזו שעה להתריע?", start, "בבוקר / בערב שלפני (לפי ההגדרות)", new Ui.OnTime() {
+            @Override public void on(int minutes) {
+                e.remindMin = minutes;
+                if (e.remind == 0) e.remind = Event.R_MORNING;
+                rebuild();
+            }
+        }, new Runnable() {
+            @Override public void run() {
+                e.remindMin = -1;
+                rebuild();
+            }
+        }, true);
+    }
+
+    private void chooseWhen() {
+        String[] names = new String[WHEN_MASKS.length];
+        int sel = 0;
+        for (int i = 0; i < WHEN_MASKS.length; i++) {
+            names[i] = whenText(WHEN_MASKS[i]);
+            if (WHEN_MASKS[i] == e.remind) sel = i;
+        }
+        ui.choose("מתי להתריע", names, sel, new Ui.OnChoose() {
+            @Override public void onChoose(int i) {
+                e.remind = WHEN_MASKS[i];
+                rebuild();
+            }
+        });
+    }
+
     // ---------- תפריט קטן: סוג, חזרה, שעה ----------
 
     /** אחרי בחירה/ביטול בתפריט המשנה - חוזרים לתפריט הקטן. */
@@ -144,14 +278,35 @@ public class EventActivity extends Base {
     private void options() {
         final android.app.Dialog[] dlg = new android.app.Dialog[1];
         LinearLayout inner = ui.column();
-        item(inner, "סוג", Event.KIND_NAMES[e.kind], new View.OnClickListener() {
+        item(inner, "סוג", e.kindLabel(), new View.OnClickListener() {
             @Override public void onClick(View v) {
                 dlg[0].dismiss();
-                android.app.Dialog c = ui.choose("סוג", Event.KIND_NAMES, e.kind, new Ui.OnChoose() {
+                // הראשון ברשימה - שם סוג חופשי; אחריו הסוגים הקבועים ("סוג אחר" עצמו לא ברשימה)
+                String[] names = new String[Event.OTHER + 1];
+                names[0] = e.kind == Event.OTHER && e.kindName.trim().length() > 0
+                        ? "✎ " + e.kindName.trim() + " (עריכת השם)" : "✎ סוג אחר - כתיבת שם";
+                System.arraycopy(Event.KIND_NAMES, 0, names, 1, Event.OTHER);
+                int sel = e.kind == Event.OTHER ? 0 : e.kind + 1;
+                android.app.Dialog c = ui.choose("סוג", names, sel, new Ui.OnChoose() {
                     @Override public void onChoose(int i) {
-                        e.kind = i;
-                        // יום זיכרון/הולדת - כמעט תמיד שנתי עברי
-                        if (i != Event.GENERAL && e.type == Event.ONCE) e.type = Event.HEB_YEARLY;
+                        if (i == 0) {
+                            android.app.Dialog in = ui.input("שם הסוג", e.kindName, new Ui.OnText() {
+                                @Override public void onText(String t) {
+                                    if (t.trim().length() == 0) {
+                                        backToOptions();
+                                        return;
+                                    }
+                                    e.kind = Event.OTHER;
+                                    e.kindName = t.trim();
+                                    backToOptions();
+                                }
+                            });
+                            in.setOnCancelListener(reopen);
+                            return;
+                        }
+                        e.kind = i - 1;
+                        // יום זיכרון/הולדת/נישואין - כמעט תמיד שנתי עברי
+                        if (e.annual() && e.type == Event.ONCE) e.type = Event.HEB_YEARLY;
                         backToOptions();
                     }
                 });
@@ -173,15 +328,16 @@ public class EventActivity extends Base {
         item(inner, "שעה", e.time < 0 ? "כל היום" : Event.timeText(e.time), new View.OnClickListener() {
             @Override public void onClick(View v) {
                 dlg[0].dismiss();
+                // אחרי בחירת השעה - חוזרים לעריכת האירוע (לשמירה), לא לתפריט הקטן
                 android.app.Dialog c = ui.timePicker("שעה", e.time, "כל היום", new Ui.OnTime() {
                     @Override public void on(int minutes) {
                         e.time = minutes;
-                        backToOptions();
+                        rebuild();
                     }
                 }, new Runnable() {
                     @Override public void run() {
                         e.time = -1;
-                        backToOptions();
+                        rebuild();
                     }
                 });
                 c.setOnCancelListener(reopen);
@@ -196,9 +352,13 @@ public class EventActivity extends Base {
 
     // ---------- תאריך ----------
 
-    /** גלגל תאריך: יום, חודש ושנה, עברי או לועזי (מתחילים בעברי באירוע עברי, אחרת בלועזי). */
+    /**
+     * גלגל תאריך: יום, חודש ושנה, עברי או לועזי (# מחליף). מתחילים בעברי, חוץ מחזרה לועזית (חודשי/שנתי),
+     * או אירוע חד-פעמי כשהלוח מוצג בלועזי.
+     */
     private void chooseDate() {
-        boolean greg = !(e.hebrew() || e.kind != Event.GENERAL);
+        boolean greg = e.type == Event.GREG_MONTHLY || e.type == Event.GREG_YEARLY
+                || (e.type == Event.ONCE && !e.annual() && Prefs.gregMode(this));
         ui.datePicker("תאריך", e.baseRd, greg, new Ui.OnDate() {
             @Override public void on(final long rd, boolean gregPicked) {
                 if (!gregPicked) {
@@ -214,7 +374,7 @@ public class EventActivity extends Base {
                 }
                 e.setBase(rd);
                 e.afterSunset = false;
-                if (e.hebrew() || e.kind != Event.GENERAL) {
+                if (e.hebrew() || e.annual()) {
                     ui.confirm("אחרי השקיעה?",
                             "היום העברי מתחיל בשקיעה. אם האירוע (לידה, פטירה וכו') היה אחרי השקיעה, התאריך העברי הוא של היום שאחרי: "
                                     + HebDate.of(HebDate.toCalendar(rd + 1)) + " במקום " + HebDate.of(HebDate.toCalendar(rd))
@@ -277,7 +437,16 @@ public class EventActivity extends Base {
     }
 
     static void open(android.app.Activity a, long id) {
-        a.startActivity(new Intent(a, EventActivity.class).putExtra(EXTRA_ID, id));
+        open(a, id, -1);
+    }
+
+    static void open(android.app.Activity a, long id, long parentRd) {
+        a.startActivity(new Intent(a, EventActivity.class).putExtra(EXTRA_ID, id).putExtra(EXTRA_PARENT_RD, parentRd));
+    }
+
+    @Override String screenKey() {
+        if (isNew) return "newevent:" + getIntent().getLongExtra(MainActivity.EXTRA_RD, MainActivity.today());
+        return "event:" + e.id + ":" + getIntent().getLongExtra(EXTRA_PARENT_RD, -1);
     }
 
     static void create(android.app.Activity a, long rd) {

@@ -27,7 +27,7 @@
  "time": null, "years": 5, "note": ""}
 ```
 - `type`: `once`, `daily`, `weekly`, `greg_monthly`, `heb_monthly`, `greg_yearly` או `heb_yearly`.
-- `kind`: `general`, `yahrzeit` או `birthday`.
+- `kind`: `general`, `yahrzeit`, `birthday`, `anniversary`, `meeting`, `appointment`, `payment`, `task` או `other` (סוג בשם חופשי; השם מופיע ב-`label`).
 - `time` הוא `null` לאירוע של כל היום.
 - `label` הוא הטקסט שמוצג למשתמש. בו הלוח כבר הוסיף את מספר השנים ואת השעה.
 
@@ -63,7 +63,7 @@
 - **ארגומנטים (extras):**
   - `title` (חובה);
   - `kind`: ברירת מחדל `general`;
-  - `type`: ברירת המחדל היא `once` לאירוע כללי, ו-`heb_yearly` ליום זיכרון או ליום הולדת;
+  - `type`: ברירת המחדל היא `heb_yearly` ליום זיכרון, יום הולדת או יום נישואין, ו-`once` לשאר;
   - תאריך, אחת משתי האפשרויות:
     - `date` (`yyyy-MM-dd`), ואפשר להוסיף `after_sunset` (boolean): אם הוא true, הבסיס עובר ליום העברי הבא;
     - `heb_month` (1-12, כש-6 = אדר ו-7 = ניסן; 13 = אדר א', 14 = אדר ב') ו-`heb_day` (1-30), ואפשר להוסיף `heb_year`. בלי שנה הלוח לוקח את המופע הקרוב.

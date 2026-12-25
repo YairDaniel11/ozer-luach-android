@@ -9,7 +9,10 @@
     <!-- תזכורות לאירועים -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- תזכורות בזמן מדויק: אנדרואיד 12-12L בהרשאה הרגילה (ניתנת מראש), 13+ USE_EXACT_ALARM שניתנת אוטומטית
+         ללוח שנה עם תזכורות. בלעדיה, באנדרואיד 14+ SCHEDULE_EXACT_ALARM לא ניתנת מראש והתזכורות הופכות ללא מדויקות. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- גיבוי ל-/sdcard/Ozer (באנדרואיד 10+ - בתיקייה הפרטית, בלי הרשאה) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
@@ -28,12 +31,18 @@
     <!-- אנדרואיד 11+: לראות את HebQin ולקרוא את ה-Provider שלו (ייבוא) -->
     <queries>
         <package android:name="com.sec.jewishcalendar" />
+        <!-- בחירת אפליקציית לוח עברי בשם אחר (מכשירים שבהם הלוח המקורי שונה) -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <!-- מכשירי מקשים בלי מסך מגע -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <application
+        android:networkSecurityConfig="@xml/network_security_config"
         android:label="לוח שנה עברי"
         android:icon="@drawable/ic_launcher"
         android:allowBackup="true"
@@ -43,7 +52,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTask"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -52,6 +61,10 @@
         </activity>
         <activity
             android:name=".DayActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard" />
+        <activity
+            android:name=".InfoActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard" />
         <activity

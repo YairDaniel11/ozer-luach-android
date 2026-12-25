@@ -56,6 +56,31 @@ final class Prefs {
     static void setCandles(Context c, int v) { sp(c).edit().putInt("candles", v).apply(); }
 
     /** המסך הראשי מציג חודש עברי (false) או לועזי (true). */
+    // ---------- וידג'ט ----------
+    static final String[] WIDGET_BG_NAMES = {"כחול כהה", "שחור", "בהיר", "שקוף - כתב לבן", "שקוף - כתב כהה"};
+    static final String[] WIDGET_SIZE_NAMES = {"קטן", "רגיל", "גדול", "גדול מאוד"};
+    static int widgetBg(Context c) { return clamp(sp(c).getInt("widget_bg", 0), WIDGET_BG_NAMES.length); }
+    static void setWidgetBg(Context c, int v) { sp(c).edit().putInt("widget_bg", v).apply(); }
+    static int widgetSize(Context c) { return clamp(sp(c).getInt("widget_size", 1), WIDGET_SIZE_NAMES.length); }
+    static void setWidgetSize(Context c, int v) { sp(c).edit().putInt("widget_size", v).apply(); }
+    /** מתי האירוע הקרוב מופיע בווידג'ט. */
+    static final int NEXT_DAY = 0, NEXT_DAY_BEFORE = 1, NEXT_ALWAYS = 2, NEXT_HIDDEN = 3;
+    static final String[] WIDGET_NEXT_NAMES = {"יום האירוע בלבד", "יום האירוע ויום לפניו", "תמיד", "מוסתר"};
+    /** "widget_next" הוא המפתח הישן (מוצג/מוסתר): מי שהסתיר נשאר מוסתר, והשאר עוברים לברירת המחדל. */
+    static int widgetNext(Context c) {
+        SharedPreferences p = sp(c);
+        int v = p.getInt("widget_when", oldWidgetNext(p.getBoolean("widget_next", true)));
+        return v < 0 || v >= WIDGET_NEXT_NAMES.length ? NEXT_DAY_BEFORE : v;
+    }
+    static int oldWidgetNext(boolean shown) { return shown ? NEXT_DAY_BEFORE : NEXT_HIDDEN; }
+    static void setWidgetNext(Context c, int v) {
+        sp(c).edit().putInt("widget_when", v).putBoolean("widget_next", v != NEXT_HIDDEN).apply();
+    }
+
+    /** חבילת אפליקציית הלוח העברי לייבוא (ריק = HebQin). תלוי מכשיר - לא בגיבוי. */
+    static String hebqinPkg(Context c) { return sp(c).getString("hebqin_pkg", ""); }
+    static void setHebqinPkg(Context c, String v) { sp(c).edit().putString("hebqin_pkg", v).apply(); }
+
     static boolean gregMode(Context c) { return sp(c).getBoolean("greg_mode", false); }
     static void setGregMode(Context c, boolean v) { sp(c).edit().putBoolean("greg_mode", v).apply(); }
 
@@ -131,6 +156,25 @@ final class Prefs {
     /** כבר הוצעה שחזור מגיבוי כשהרשימה ריקה (פעם אחת). */
     static boolean restoreOffered(Context c) { return sp(c).getBoolean("restore_offered", false); }
     static void setRestoreOffered(Context c) { sp(c).edit().putBoolean("restore_offered", true).apply(); }
+
+    /** המסך האחרון שהיה פתוח (Base.screenKey) ומתי. מצב מכשיר - לא בגיבוי. */
+    static String lastScreen(Context c) { return sp(c).getString("last_screen", null); }
+    static long lastScreenAt(Context c) { return sp(c).getLong("last_screen_at", 0); }
+    static void setLastScreen(Context c, String key) {
+        sp(c).edit().putString("last_screen", key).putLong("last_screen_at", System.currentTimeMillis()).apply();
+    }
+
+    /** שעת ההתראה שאירוע חדש מתחיל בה: דקות מחצות, או -1 = לפי ההגדרות (בבוקר / בערב שלפני). */
+    static int newRemindMin(Context c) {
+        int v = sp(c).getInt("new_remind_min", -2);
+        if (v == -2) return morningMin(c);
+        return v < 0 ? -1 : Math.min(1439, v);
+    }
+    static void setNewRemindMin(Context c, int v) { sp(c).edit().putInt("new_remind_min", v).apply(); }
+
+    /** באירוע חדש - חלונית בחירת שעת ההתראה קופצת כשיורדים מההערה (אחרת - רק בלחיצה על "שעת התראה"). */
+    static boolean askRemind(Context c) { return sp(c).getBoolean("ask_remind", true); }
+    static void setAskRemind(Context c, boolean v) { sp(c).edit().putBoolean("ask_remind", v).apply(); }
 
     /** מזהה לוח המערכת שאליו ייצאנו (CalendarContract), או -1. */
     static long sysCalendar(Context c) { return sp(c).getLong("sys_calendar", -1); }

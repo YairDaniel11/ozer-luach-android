@@ -35,6 +35,11 @@ public class ImportExportTest {
         assertNull(HebQin.fromRow(10, "x", "31-2-2027 10:00", 0, 0));
         assertNull(HebQin.fromRow(10, "x", "שטויות", 0, 0));
         assertNull(HebQin.fromRow(10, "x", null, 0, 0));
+        // תאריך בתבנית yyyy-MM-dd (עם שעה או בלי)
+        Event iso = HebQin.fromRow(11, "y", "2026-12-01T18:30:00", 0, 0);
+        assertEquals(18 * 60 + 30, iso.time);
+        assertEquals(m.baseRd, iso.baseRd);
+        assertEquals(-1, HebQin.fromRow(12, "z", "2026-12-01", 0, 0).time);
     }
 
     @Test public void icsBasics() {

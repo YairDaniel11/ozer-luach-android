@@ -8,10 +8,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import java.util.Calendar;
-
 /**
- * תצוגת יום: תאריך עברי ולועזי, חגים, פרשה, אירועים, זמני היום לפי העיר, הדלקת נרות, דף יומי (בבלי וירושלמי) ומשנה יומית.
+ * תצוגת יום: תאריך עברי ולועזי, חגים, פרשה, אירועים, וכפתורים לזמני היום וללימוד היומי - כל אחד בחלון משלו (InfoActivity).
  * מקשים: שמאל/4 - היום הבא... (RTL: שמאל = קדימה), ימין/6 - הקודם, ✱ - היום, 2 - אירוע חדש.
  */
 public class DayActivity extends Base {
@@ -59,49 +57,76 @@ public class DayActivity extends Base {
 
     @Override protected void onRestart() {
         super.onRestart();
+        // חזרה מעריכת אירוע: המיקוד נשאר על אותו אירוע (אם עדיין ביום הזה), ולא קופץ ל"אירוע חדש"
+        View f = getCurrentFocus();
+        Object tag = f != null && f.getParent() == body ? f.getTag() : null;
         build();
+        if (tag == null) return;
+        for (int i = 0; i < body.getChildCount(); i++) {
+            final View c = body.getChildAt(i);
+            if (tag.equals(c.getTag())) {
+                c.requestFocus();
+                scroll.post(new Runnable() {
+                    @Override public void run() { scroll.scrollTo(0, Math.max(0, c.getTop() - ui.dp(8))); }
+                });
+                return;
+            }
+        }
     }
 
     private void go(long newRd) {
         rd = newRd;
         build();
         scroll.scrollTo(0, 0);
+        markScreen();
+    }
+
+    @Override String screenKey() {
+        return "day:" + rd;
     }
 
     /** האירועים של היום, וכפתור לאירוע חדש (מקבל מיקוד). */
     private View addEvents(LinearLayout body, final long rd) {
         Rules.Settings s = Prefs.rules(this);
-        boolean firstCard = true;
+        int n = 0;
+        View first = null;
         for (final Event e : Store.get(this).all()) {
             if (Rules.occurrences(e, rd, rd, s).isEmpty()) continue;
-            // שורה מלבנית ברוחב מלא; הראשונה מודגשת (כתום במקור). שם האירוע גדול, השעה בשורה מתחת,
-            // וההערה מיד אחריו - עם קו מפריד
-            LinearLayout c = ui.eventCard(firstCard);
-            int fg = firstCard ? ui.onAccent : ui.onSurface;
+            // שורה מלבנית ברוחב מלא, לסירוגין: אחת בגוון מודגש (כתום במקור) ואחת רגילה - קל לקרוא.
+            // השעה כבר בשורת השם (Rules.label); ההערה מתחת - עם קו מפריד
+            boolean hl = n % 2 == 0;
+            LinearLayout c = ui.eventCard(hl);
+            int fg = hl ? ui.onAccent : ui.onSurface;
             c.addView(ui.text(Rules.label(e, rd), 19, fg, true));
-            int dim = Ui.mix(fg, firstCard ? ui.accent : ui.surface, 0.2f);
-            if (e.time >= 0) c.addView(ui.text(Event.timeText(e.time), 16, dim, false));
+            int dim = Ui.mix(fg, hl ? ui.accent : ui.surface, 0.2f);
             if (e.note.length() > 0) {
                 View line = new View(this);
-                line.setBackgroundColor(Ui.mix(fg, firstCard ? ui.accent : ui.surface, 0.55f));
+                line.setBackgroundColor(Ui.mix(fg, hl ? ui.accent : ui.surface, 0.55f));
                 LinearLayout.LayoutParams ll = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, ui.dp(1)));
                 ui.margins(ll, 0, 6, 0, 6);
                 c.addView(line, ll);
-                c.addView(ui.text(e.note, 16, dim, false));
+                c.addView(ui.text(e.note, 18, dim, false));
             }
             c.setFocusable(true);
             c.setClickable(true);
+            c.setTag(e.id);
             c.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { EventActivity.open(DayActivity.this, e.id); }
+                @Override public void onClick(View v) { EventActivity.open(DayActivity.this, e.id, rd); }
             });
             LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            ui.margins(lp, 0, 2, 0, 2);
-            body.addView(c, lp);
-            firstCard = false;
+            body.addView(c, lp); // צמודים, בלי רווח - ההצללה לסירוגין מפרידה
+            if (first == null) {
+                first = c;
+                c.setId(View.generateViewId());
+            }
+            n++;
         }
-        return item(body, "+ אירוע חדש ביום הזה", null, new View.OnClickListener() {
+        View add = item(body, "+ אירוע חדש ביום הזה", null, new View.OnClickListener() {
             @Override public void onClick(View v) { EventActivity.create(DayActivity.this, rd); }
         });
+        // מ"אירוע חדש" למעלה - לאירוע הראשון ברשימה (ולא לזה שמעליו)
+        if (first != null) add.setNextFocusUpId(first.getId());
+        return add;
     }
 
     void build() {
@@ -109,7 +134,6 @@ public class DayActivity extends Base {
         DayInfo d = DayInfo.of(rd);
         title.setText(d.title());
         subtitle.setText(DayInfo.greg(rd) + (rd == MainActivity.today() ? " · היום" : ""));
-        Calendar cal = HebDate.toCalendar(rd);
 
         // פרטי היום - שורה קצרה אחת, בלי כותרת
         StringBuilder sb = new StringBuilder();
@@ -127,61 +151,20 @@ public class DayActivity extends Base {
 
         View add = addEvents(body, rd);
 
-        // זמני היום (העיר - בהגדרות)
+        // זמני היום ולימוד יומי - שני כפתורים, כל אחד פותח חלון משלו (העיר - בהגדרות)
         final Zmanim.City city = Zmanim.city(Prefs.city(this));
-        body.addView(ui.section("זמני היום - " + city.name));
-        int[] z = Zmanim.of(cal, city);
-        if (z == null) {
-            body.addView(para("אי אפשר לחשב זמנים ליום הזה."));
-        } else {
-            LinearLayout list = ui.column();
-            list.setPadding(ui.dp(20), 0, ui.dp(20), 0);
-            if (DayInfo.candlesToday(rd)) {
-                int cm = Zmanim.candleMinutes(city, Prefs.candles(this));
-                list.addView(zman("הדלקת נרות (" + cm + " דקות)", z[Zmanim.SHKIA] - cm, true));
-            }
-            for (int i = 0; i < Zmanim.NAMES.length; i++) list.addView(zman(Zmanim.NAMES[i], z[i], false));
-            if (d.holy && !DayInfo.of(rd + 1).holy) {
-                list.addView(zman("צאת " + (d.shabbat ? "השבת" : "החג") + " (8.5°)", z[Zmanim.TZEIT], true));
-            }
-            body.addView(list);
-            TextView note = ui.text("חישוב אסטרונומי בגובה פני הים - לא תחליף ללוח זמנים מוסמך.", 12, ui.onSurfaceVariant, false);
-            note.setPadding(ui.dp(20), ui.dp(4), ui.dp(20), 0);
-            body.addView(note);
-        }
-
-        // לימוד יומי: דף יומי בבלי, דף יומי ירושלמי, משנה יומית
-        body.addView(ui.section("לימוד יומי"));
-        StringBuilder learn = new StringBuilder();
-        int[] daf = DafYomi.of(rd);
-        if (daf != null) learn.append("דף יומי בבלי: ").append(DafYomi.text(daf));
-        String yer = Limud.yerushalmi(rd);
-        if (yer != null) learn.append(learn.length() > 0 ? "\n" : "").append("דף יומי ירושלמי: ").append(yer);
-        String mishna = Limud.mishnaYomit(rd);
-        if (mishna != null) learn.append(learn.length() > 0 ? "\n" : "").append("משנה יומית: ").append(mishna);
-        body.addView(para(learn.toString().trim()));
+        item(body, "זמני היום - " + city.name, null, new View.OnClickListener() {
+            @Override public void onClick(View v) { InfoActivity.open(DayActivity.this, InfoActivity.ZMANIM, rd); }
+        }).setTag("zmanim");
+        item(body, "לימוד יומי", null, new View.OnClickListener() {
+            @Override public void onClick(View v) { InfoActivity.open(DayActivity.this, InfoActivity.LIMUD, rd); }
+        }).setTag("limud");
 
         // כניסה ליום: המיקוד על "אירוע חדש"
         add.requestFocus();
         scroll.post(new Runnable() {
             @Override public void run() { scroll.scrollTo(0, 0); }
         });
-    }
-
-    private TextView para(String s) {
-        TextView t = ui.text(s, 16, ui.onSurface, false);
-        t.setPadding(ui.dp(20), 0, ui.dp(20), ui.dp(4));
-        return t;
-    }
-
-    private View zman(String name, int minutes, boolean strong) {
-        LinearLayout r = ui.row();
-        r.setPadding(0, ui.dp(3), 0, ui.dp(3));
-        TextView n = ui.text(name, 15, strong ? ui.primary : ui.onSurface, strong);
-        TextView v = ui.text(Zmanim.hm(minutes), 15, strong ? ui.primary : ui.onSurface, true);
-        r.addView(n, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        r.addView(v);
-        return r;
     }
 
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {

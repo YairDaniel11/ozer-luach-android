@@ -13,7 +13,7 @@ import java.util.Calendar;
 
 /**
  * המסך הראשי: חודש עברי או לועזי, ומתחתיו פרטי היום הנבחר.
- * מקשים: חצים - יום/שבוע (חץ למעלה מהשורה הראשונה - לחצי החודש והשנה), אישור - פתיחת היום, 1/3 - חודש קודם/הבא, 7/9 - שנה קודמת/הבאה,
+ * מקשים: חצים - יום/שבוע (חץ למעלה מהשורה הראשונה - לחצי החודש והשנה), אישור - פתיחת היום, 1/3 - חודש הבא/קודם, 7/9 - שנה הבאה/קודמת,
  * ✱ - היום, # - עברי/לועזי, 0 - קפיצה לתאריך, תפריט - כל הפעולות.
  */
 public class MainActivity extends Base implements MonthView.Listener {
@@ -30,6 +30,9 @@ public class MainActivity extends Base implements MonthView.Listener {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         selected = b != null ? b.getLong(EXTRA_RD, today()) : getIntent().getLongExtra(EXTRA_RD, today());
+        if (getIntent() != null && (getIntent().hasExtra(EXTRA_RD) || getIntent().hasExtra(Alarms.EXTRA_SEEN))) {
+            Prefs.setLastScreen(this, null);
+        }
 
         // פס הניווט (כמו בלוח המקורי): שנה/חודש קודם מימין, הבא משמאל, הכותרת באמצע (לחיצה = תפריט)
         // כל המסך בצבע הלוח (אפור במקור)
@@ -46,8 +49,9 @@ public class MainActivity extends Base implements MonthView.Listener {
         title.setFocusable(true);
         title.setClickable(true);
         title.setBackgroundDrawable(ui.ghost(14));
+        // לחיצה על החודש: קפיצה לחודש/שנה אחרים (בלוח עברי - תאריך עברי, בלועזי - לועזי)
         title.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { menu(); }
+            @Override public void onClick(View v) { jump(); }
         });
         subtitle = ui.text("", 11, ui.calNavText, false);
         subtitle.setVisibility(View.GONE); // במקור - רק החודש והשנה
@@ -74,6 +78,7 @@ public class MainActivity extends Base implements MonthView.Listener {
         // תיאור היום הנבחר במרכז, מתחת ללוח (כמו במקור)
         ScrollView sv = new ScrollView(this);
         sv.setFocusable(false);
+        sv.setVerticalScrollBarEnabled(false); // בלי פס גלילה בצד האירועים של היום
         info = ui.text("", 18, ui.calText, false);
         info.setGravity(android.view.Gravity.CENTER);
         if (ui.calShadow) info.setShadowLayer(ui.dp(1), 0, ui.dp(1), 0xFF333333);
@@ -152,15 +157,65 @@ public class MainActivity extends Base implements MonthView.Listener {
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        // נפתח מהתראה/מהעוזר ליום מסוים - לא משחזרים את המסך הקודם
+        if (i.hasExtra(EXTRA_RD) || i.hasExtra(Alarms.EXTRA_SEEN)) Prefs.setLastScreen(this, null);
         if (i.hasExtra(EXTRA_RD)) go(i.getLongExtra(EXTRA_RD, today()));
     }
 
+    /** כמה זמן אחרי היציאה עוד חוזרים למסך שהיה פתוח. */
+    private static final long RESTORE_MS = 3 * 60 * 60 * 1000L;
+
     @Override protected void onResume() {
+        // לפני super: Base מסמן את המסך הראשי כמסך הנוכחי
+        String last = Prefs.lastScreen(this);
+        long at = Prefs.lastScreenAt(this);
         super.onResume();
+        if (last != null && !isFinishing() && System.currentTimeMillis() - at < RESTORE_MS && restoreScreen(last)) return;
         // היום התחלף בזמן שהמסך היה ברקע - מסמנים מחדש
         month.show(month.selected(), month.greg());
         loadMarks();
         updateTexts();
+    }
+
+    /**
+     * המערכת סגרה את המסכים שמעל הלוח בזמן שהאפליקציה הייתה ברקע (זיכרון נמוך, או משגר שמאפס את המשימה):
+     * פותחים מחדש את המסך שהיה פתוח (Base.screenKey). מחזיר true אם נפתח.
+     */
+    private boolean restoreScreen(String key) {
+        try {
+            String[] p = key.split(":");
+            java.util.List<Intent> st = new java.util.ArrayList<>();
+            if (p[0].equals("day") || p[0].equals("zmanim") || p[0].equals("limud") || p[0].equals("newevent")) {
+                long rd = Long.parseLong(p[1]);
+                st.add(new Intent(this, DayActivity.class).putExtra(EXTRA_RD, rd));
+                if (p[0].equals("zmanim") || p[0].equals("limud")) {
+                    st.add(new Intent(this, InfoActivity.class).putExtra(EXTRA_RD, rd)
+                            .putExtra(InfoActivity.EXTRA_KIND, p[0].equals("limud") ? InfoActivity.LIMUD : InfoActivity.ZMANIM));
+                } else if (p[0].equals("newevent")) {
+                    st.add(new Intent(this, EventActivity.class).putExtra(EXTRA_RD, rd));
+                }
+            } else if (p[0].equals("event")) {
+                long id = Long.parseLong(p[1]);
+                long parent = p.length > 2 ? Long.parseLong(p[2]) : -1;
+                if (Store.get(this).byId(id) == null) return false;
+                if (parent >= 0) st.add(new Intent(this, DayActivity.class).putExtra(EXTRA_RD, parent));
+                st.add(new Intent(this, EventActivity.class).putExtra(EventActivity.EXTRA_ID, id)
+                        .putExtra(EventActivity.EXTRA_PARENT_RD, parent));
+            } else if (p[0].equals("list")) {
+                st.add(new Intent(this, ListActivity.class));
+            } else if (p[0].equals("settings")) {
+                st.add(new Intent(this, SettingsActivity.class));
+                if (p.length > 1) st.add(new Intent(this, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_RECURRING, true));
+            }
+            if (st.isEmpty()) return false;
+            startActivities(st.toArray(new Intent[0]));
+            overridePendingTransition(0, 0);
+            return true;
+        } catch (RuntimeException ex) {
+            Files.log("restoreScreen " + key + ": " + ex);
+            Prefs.setLastScreen(this, null);
+            return false;
+        }
     }
 
     static long today() {
@@ -223,6 +278,8 @@ public class MainActivity extends Base implements MonthView.Listener {
     private View arrow(boolean left, boolean dbl, final Runnable r) {
         Arrow t = new Arrow(this, left, dbl, ui.calNavText);
         t.setId(View.generateViewId());
+        // לקורא מסך (TalkBack): החץ מצויר ואין בו טקסט. ב-RTL ימין = אחורה, שמאל = קדימה
+        t.setContentDescription(dbl ? (left ? "שנה הבאה" : "שנה קודמת") : (left ? "חודש הבא" : "חודש קודם"));
         t.setBackgroundDrawable(ui.ghost(14));
         t.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { r.run(); }
@@ -323,10 +380,10 @@ public class MainActivity extends Base implements MonthView.Listener {
 
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
         switch (keyCode) {
-            case KeyEvent.KEYCODE_1: shiftMonth(-1); return true;
-            case KeyEvent.KEYCODE_3: shiftMonth(1); return true;
-            case KeyEvent.KEYCODE_7: shiftYear(-1); return true;
-            case KeyEvent.KEYCODE_9: shiftYear(1); return true;
+            case KeyEvent.KEYCODE_1: shiftMonth(1); return true;
+            case KeyEvent.KEYCODE_3: shiftMonth(-1); return true;
+            case KeyEvent.KEYCODE_7: shiftYear(1); return true;
+            case KeyEvent.KEYCODE_9: shiftYear(-1); return true;
             case KeyEvent.KEYCODE_STAR: go(today()); return true;
             case KeyEvent.KEYCODE_POUND: toggleMode(); return true;
             case KeyEvent.KEYCODE_0: jump(); return true;

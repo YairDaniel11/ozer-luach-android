@@ -58,7 +58,7 @@ final class Root {
 
     static boolean hebqinEnabled(Context c) {
         try {
-            return c.getPackageManager().getApplicationInfo(HebQin.PKG, 0).enabled;
+            return c.getPackageManager().getApplicationInfo(HebQin.pkg(c), 0).enabled;
         } catch (Throwable t) {
             return false;
         }
@@ -72,10 +72,10 @@ final class Root {
             log.append("לא הצלחתי ליצור את ").append(dir.getAbsolutePath());
             return null;
         }
-        String src = "/data/data/" + HebQin.PKG;
+        String src = "/data/data/" + HebQin.pkg(c);
         String d = dir.getAbsolutePath();
         Object[] r = run("cp -r " + src + "/databases '" + d + "/' 2>&1; cp -r " + src + "/shared_prefs '" + d + "/' 2>&1; "
-                + "chmod -R 777 '" + d + "'; ls -R '" + d + "'");
+                + PrivateCopy.shell("'" + d.replace("'", "'\\''") + "'", c.getApplicationInfo().uid) + "; ls -R '" + d + "'");
         log.append((String) r[1]);
         File db = new File(dir, "databases");
         if (!db.isDirectory() || db.list() == null || db.list().length == 0) return null;
@@ -91,7 +91,7 @@ final class Root {
             Files.log("גיבוי HebQin: " + log);
             return "הגיבוי נכשל, ולכן HebQin לא הושבת.\n" + log;
         }
-        Object[] r = run("pm disable-user " + HebQin.PKG + " || pm disable " + HebQin.PKG);
+        Object[] r = run("pm disable-user " + HebQin.pkg(c) + " || pm disable " + HebQin.pkg(c));
         boolean ok = !hebqinEnabled(c);
         Files.log("השבתת HebQin: " + r[1]);
         return "הנתונים של HebQin גובו ל:\n" + dir.getAbsolutePath() + "\n\n"
@@ -100,7 +100,7 @@ final class Root {
 
     static String enable(Context c) {
         if (!granted()) return "אין הרשאת root (או שהבקשה נדחתה).";
-        Object[] r = run("pm enable " + HebQin.PKG);
+        Object[] r = run("pm enable " + HebQin.pkg(c));
         return hebqinEnabled(c) ? "HebQin הוחזר לפעולה." : "ההחזרה לא הצליחה: " + r[1];
     }
 }
