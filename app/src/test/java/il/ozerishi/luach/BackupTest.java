@@ -80,6 +80,23 @@ public class BackupTest {
         assertEquals(1L, d.settings.get("adar_yahrzeit"));
     }
 
+    /** גיבוי מגרסה ישנה (האירוע בווידג'ט מוצג/מוסתר) מתורגם לבחירה החדשה; גיבוי חדש נשאר כמו שהוא. */
+    @Test public void oldWidgetSetting() {
+        Map<String, Object> st = new LinkedHashMap<>();
+        st.put("widget_next", false);
+        assertEquals((long) Prefs.NEXT_HIDDEN, parsed(st).get("widget_when"));
+        st.put("widget_next", true);
+        assertEquals((long) Prefs.NEXT_DAY_BEFORE, parsed(st).get("widget_when"));
+        st.put("widget_when", (long) Prefs.NEXT_ALWAYS);
+        assertEquals((long) Prefs.NEXT_ALWAYS, parsed(st).get("widget_when"));
+        assertEquals(null, parsed(new LinkedHashMap<String, Object>()).get("widget_when"));
+        assertEquals(true, Arrays.asList(Backup.INT_KEYS).contains("widget_when"));
+    }
+
+    private static Map<String, Object> parsed(Map<String, Object> st) {
+        return Backup.parse(Backup.build(new ArrayList<Event>(), st, "v1.5")).settings;
+    }
+
     @Test public void eventFieldParsing() {
         assertEquals(-1, Event.parseIso("2027-02-31"));
         assertEquals(HebDate.fixedFromGregorian(2027, 2, 28), Event.parseIso("2027-02-28"));
@@ -94,5 +111,29 @@ public class BackupTest {
     @Test(expected = IllegalArgumentException.class)
     public void notOurBackup() {
         Backup.parse("{\"app\":\"other\"}");
+    }
+
+    @Test public void headerAndRejects() {
+        String t = Backup.build(new ArrayList<Event>(), new LinkedHashMap<String, Object>(), "v1");
+        Map<?, ?> root = (Map<?, ?>) Json.parse(t);
+        assertEquals("il.ozerishi.luach", root.get("app"));
+        org.junit.Assert.assertTrue(BackupFormat.time(root) > 0);
+        assertEquals(16, String.valueOf(root.get("date")).length());
+        assertRejects("{\"app\":\"il.ozerishi.notes\",\"format\":1}", "אפליקציה אחרת");
+        assertRejects("{\"app\":\"il.ozerishi.luach\",\"format\":99}", "גרסה חדשה");
+        assertRejects("{\"events\":[]}", "לא קובץ גיבוי");
+        assertRejects("not json", "לא קובץ גיבוי");
+        // גיבוי ישן עם "saved" עדיין נקרא
+        assertEquals(0, Backup.parse("{\"app\":\"il.ozerishi.luach\",\"format\":1,\"saved\":5,\"events\":[]}").events.size());
+        assertEquals("luach-backup.prev.json", Backup.PREV);
+    }
+
+    private static void assertRejects(String json, String part) {
+        try {
+            Backup.parse(json);
+            org.junit.Assert.fail("expected reject: " + json);
+        } catch (IllegalArgumentException e) {
+            org.junit.Assert.assertTrue(e.getMessage(), e.getMessage().contains(part));
+        }
     }
 }

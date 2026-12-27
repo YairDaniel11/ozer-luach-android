@@ -1,15 +1,13 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- אותם גוונים כמו האייקון של "עוזר אישי": רקע חום #9A4A16, שמנת #FBEBDD, כתום #EF9F27 -->
     <group android:scaleX="0.86" android:scaleY="0.86" android:pivotX="54" android:pivotY="54">
-    <path android:fillColor="#2E000000" android:pathData="M34,33h44a8,8 0 0 1 8,8v42a8,8 0 0 1 -8,8H34a8,8 0 0 1 -8,-8V41a8,8 0 0 1 8,-8z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M32,30h44a8,8 0 0 1 8,8v42a8,8 0 0 1 -8,8H32a8,8 0 0 1 -8,-8V38a8,8 0 0 1 8,-8z"/>
-    <path android:fillColor="#E8F3F1" android:pathData="M32,30h44a8,8 0 0 1 8,8v8H24v-8a8,8 0 0 1 8,-8z"/>
-    <path android:fillColor="#006A60" android:pathData="M35,38a3,3 0 1,0 6,0a3,3 0 1,0 -6,0zM67,38a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z"/>
-    <path android:fillColor="#D4D4D4" android:pathData="M36,54h4a3,3 0 0 1 3,3v4a3,3 0 0 1 -3,3h-4a3,3 0 0 1 -3,-3v-4a3,3 0 0 1 3,-3z"/>
-    <path android:fillColor="#D4D4D4" android:pathData="M52,54h4a3,3 0 0 1 3,3v4a3,3 0 0 1 -3,3h-4a3,3 0 0 1 -3,-3v-4a3,3 0 0 1 3,-3z"/>
-    <path android:fillColor="#FF1A1A" android:pathData="M68,54h4a3,3 0 0 1 3,3v4a3,3 0 0 1 -3,3h-4a3,3 0 0 1 -3,-3v-4a3,3 0 0 1 3,-3z"/>
-    <path android:fillColor="#E026ED" android:pathData="M36,70h4a3,3 0 0 1 3,3v4a3,3 0 0 1 -3,3h-4a3,3 0 0 1 -3,-3v-4a3,3 0 0 1 3,-3z"/>
-    <path android:fillColor="#2563EA" android:pathData="M52,70h4a3,3 0 0 1 3,3v4a3,3 0 0 1 -3,3h-4a3,3 0 0 1 -3,-3v-4a3,3 0 0 1 3,-3z"/>
-    <path android:fillColor="#F45600" android:pathData="M68,70h4a3,3 0 0 1 3,3v4a3,3 0 0 1 -3,3h-4a3,3 0 0 1 -3,-3v-4a3,3 0 0 1 3,-3z"/>
+        <path android:fillColor="#2E000000" android:pathData="M34,33h44a8,8 0 0 1 8,8v42a8,8 0 0 1 -8,8H34a8,8 0 0 1 -8,-8V41a8,8 0 0 1 8,-8z"/>
+        <path android:fillColor="#FBEBDD" android:pathData="M32,30h44a8,8 0 0 1 8,8v42a8,8 0 0 1 -8,8H32a8,8 0 0 1 -8,-8V38a8,8 0 0 1 8,-8z"/>
+        <path android:fillColor="#EF9F27" android:pathData="M32,30h44a8,8 0 0 1 8,8v8H24v-8a8,8 0 0 1 8,-8z"/>
+        <path android:fillColor="#9A4A16" android:pathData="M35,38a3,3 0 1,0 6,0a3,3 0 1,0 -6,0zM67,38a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z"/>
+        <path android:fillColor="#F2D3B6" android:pathData="M36,54h4a3,3 0 0 1 3,3v4a3,3 0 0 1 -3,3h-4a3,3 0 0 1 -3,-3v-4a3,3 0 0 1 3,-3zM52,54h4a3,3 0 0 1 3,3v4a3,3 0 0 1 -3,3h-4a3,3 0 0 1 -3,-3v-4a3,3 0 0 1 3,-3zM36,70h4a3,3 0 0 1 3,3v4a3,3 0 0 1 -3,3h-4a3,3 0 0 1 -3,-3v-4a3,3 0 0 1 3,-3zM52,70h4a3,3 0 0 1 3,3v4a3,3 0 0 1 -3,3h-4a3,3 0 0 1 -3,-3v-4a3,3 0 0 1 3,-3z"/>
+        <path android:fillColor="#9A4A16" android:pathData="M68,54h4a3,3 0 0 1 3,3v4a3,3 0 0 1 -3,3h-4a3,3 0 0 1 -3,-3v-4a3,3 0 0 1 3,-3z"/>
+        <path android:fillColor="#EF9F27" android:pathData="M68,70h4a3,3 0 0 1 3,3v4a3,3 0 0 1 -3,3h-4a3,3 0 0 1 -3,-3v-4a3,3 0 0 1 3,-3z"/>
     </group>
 </vector>

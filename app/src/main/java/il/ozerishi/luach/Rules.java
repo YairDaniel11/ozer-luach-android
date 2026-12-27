@@ -162,10 +162,10 @@ final class Rules {
     /** הכותרת להצגה במופע: "יום הולדת - יוסי (40)". */
     static String label(Event e, long occ) {
         StringBuilder sb = new StringBuilder();
-        if (e.kind != Event.GENERAL) sb.append(Event.KIND_NAMES[e.kind]).append(" - ");
+        if (e.kind != Event.GENERAL) sb.append(e.kindLabel()).append(" - ");
         sb.append(e.title);
         int n = years(e, occ);
-        if (n > 0 && e.kind == Event.BIRTHDAY) sb.append(" (").append(n).append(")");
+        if (n > 0 && (e.kind == Event.BIRTHDAY || e.kind == Event.ANNIVERSARY)) sb.append(" (").append(n).append(")");
         else if (n > 0 && e.kind == Event.YAHRZEIT) sb.append(" (").append(n == 1 ? "שנה ראשונה" : n + " שנים").append(")");
         if (e.time >= 0) sb.append(" · ").append(Event.timeText(e.time));
         return sb.toString();

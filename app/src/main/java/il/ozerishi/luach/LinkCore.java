@@ -223,7 +223,7 @@ final class LinkCore {
         e.type = Event.indexOf(Event.TYPE_KEYS, t, -2);
         if (e.type == -2) {
             if (t != null) return err("type לא מוכר: " + t);
-            e.type = e.kind == Event.GENERAL ? Event.ONCE : Event.HEB_YEARLY;
+            e.type = e.annual() ? Event.HEB_YEARLY : Event.ONCE;
         }
         String date = str(x, "date");
         int hm = hebMonth(x.get("heb_month")), hd = num(x, "heb_day", 0);
@@ -263,7 +263,7 @@ final class LinkCore {
             e.time = tm;
         }
         String rem = str(x, "remind");
-        e.remind = rem == null ? (e.kind == Event.GENERAL ? Event.R_MORNING : Event.R_EVENING) : Event.parseRemind(rem);
+        e.remind = rem == null ? (e.annual() ? Event.R_EVENING : Event.R_MORNING) : Event.parseRemind(rem);
         String note = str(x, "note");
         e.note = note == null ? "" : note.trim();
         e.source = str(x, "source") != null ? str(x, "source") : "link";
