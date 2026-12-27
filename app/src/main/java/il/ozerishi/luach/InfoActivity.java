@@ -15,6 +15,7 @@ import java.util.Calendar;
 /**
  * חלון של זמני היום (ZMANIM) או של הלימוד היומי (LIMUD) ליום אחד - נפתח מהכפתורים במסך היום.
  * מקשים כמו במסך היום: שמאל/4 - היום הבא, ימין/6 - הקודם, ✱ - היום; חזרה - למסך היום.
+ * לחיצה על זמן (אישור או מגע) - טיימר עד אליו, אחרי שאלה (ZmanTimer).
  */
 public class InfoActivity extends Base {
     static final String EXTRA_KIND = "kind";
@@ -25,6 +26,8 @@ public class InfoActivity extends Base {
     private LinearLayout body;
     private ScrollView scroll;
     private TextView title, subtitle;
+    /** שם הזמן שהמיקוד היה עליו לפני הבנייה מחדש. */
+    private Object focused;
 
     static void open(Activity a, int kind, long rd) {
         a.startActivity(new Intent(a, InfoActivity.class).putExtra(EXTRA_KIND, kind).putExtra(MainActivity.EXTRA_RD, rd));
@@ -55,14 +58,14 @@ public class InfoActivity extends Base {
             }).setContentDescription("היום הבא");
         }
         scroll = new ScrollView(this);
-        // במקשים: חץ למעלה/למטה גולל את הרשימה
+        // במקשים: חץ למעלה/למטה גולל את הלימוד היומי, ובזמני היום עובר בין הזמנים
         scroll.setFocusable(true);
         body = ui.column();
         body.setPadding(0, ui.dp(8), 0, ui.dp(12));
         scroll.addView(body);
         root.addView(scroll, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         build();
-        scroll.requestFocus();
+        if (kind == LIMUD) scroll.requestFocus();
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
@@ -76,12 +79,15 @@ public class InfoActivity extends Base {
 
     private void go(long newRd) {
         rd = newRd;
-        build();
+        // במגע (אין זמן מסומן) - מתחילים מלמעלה; במקשים - נשארים על אותו זמן, גם ביום אחר
         scroll.scrollTo(0, 0);
+        build();
         markScreen();
     }
 
     private void build() {
+        View f = body.findFocus();
+        focused = f == null ? null : f.getTag();
         body.removeAllViews();
         DayInfo d = DayInfo.of(rd);
         Zmanim.City city = Zmanim.city(Prefs.city(this));
@@ -93,12 +99,15 @@ public class InfoActivity extends Base {
     }
 
     private void addZmanim(Calendar cal, DayInfo d, Zmanim.City city) {
-        int[] z = Zmanim.of(cal, city);
+        final int[] z = Zmanim.of(cal, city);
+        Object was = focused;
+        focused = null;
         if (z == null) {
             body.addView(para("אי אפשר לחשב זמנים ליום הזה."));
+            scroll.requestFocus();
         } else {
             LinearLayout list = ui.column();
-            list.setPadding(ui.dp(20), 0, ui.dp(20), 0);
+            list.setPadding(ui.dp(8), 0, ui.dp(8), 0);
             java.util.List<String> names = new java.util.ArrayList<>();
             java.util.List<Integer> mins = new java.util.ArrayList<>();
             java.util.List<Boolean> strong = new java.util.ArrayList<>();
@@ -133,8 +142,26 @@ public class InfoActivity extends Base {
                     if (m > nm && (next < 0 || m < mins.get(next))) next = i;
                 }
             }
-            for (int i = 0; i < names.size(); i++) list.addView(zman(names.get(i), mins.get(i), strong.get(i), i == next));
+            View first = null, nextRow = null, same = null;
+            for (int i = 0; i < names.size(); i++) {
+                final String name = names.get(i);
+                final int m = mins.get(i);
+                View r = zman(name, m, strong.get(i), i == next);
+                r.setTag(name);
+                r.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { askTimer(name, m, z[Zmanim.SHKIA], z[Zmanim.TZEIT]); }
+                });
+                list.addView(r);
+                if (first == null) first = r;
+                if (i == next) nextRow = r;
+                if (name.equals(was)) same = r;
+            }
             body.addView(list);
+            // במקשים: המיקוד על הזמן הקרוב, ובמעבר בין ימים - על אותו זמן
+            (same != null ? same : nextRow != null ? nextRow : first).requestFocus();
+            TextView tip = ui.text("לחיצה על זמן: טיימר עד אליו.", 12, ui.onSurfaceVariant, false);
+            tip.setPadding(ui.dp(20), ui.dp(4), ui.dp(20), 0);
+            body.addView(tip);
             TextView note = ui.text("חישוב אסטרונומי בגובה פני הים - לא תחליף ללוח זמנים מוסמך.", 12, ui.onSurfaceVariant, false);
             note.setPadding(ui.dp(20), ui.dp(4), ui.dp(20), 0);
             body.addView(note);
@@ -193,13 +220,55 @@ public class InfoActivity extends Base {
 
     private View zman(String name, int minutes, boolean strong, boolean next) {
         LinearLayout r = ui.row();
-        r.setPadding(0, ui.dp(3), 0, ui.dp(3));
+        r.setFocusable(true);
+        r.setClickable(true);
+        r.setBackgroundDrawable(ui.ghost(6));
+        // במגע השורות גבוהות יותר, שיהיה נוח ללחוץ
+        int pad = ui.dp(Prefs.keypad(this) ? 3 : 8);
+        r.setPadding(ui.dp(12), pad, ui.dp(12), pad);
         int color = next ? NEXT_RED : strong ? ui.primary : ui.onSurface;
         TextView n = ui.text(name, 15, color, strong || next);
         TextView v = ui.text(Zmanim.hm(minutes % 1440), 15, color, true);
         r.addView(n, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         r.addView(v);
         return r;
+    }
+
+    // ---------- טיימר עד הזמן ----------
+
+    /** שאלה לפני הפעלה (גם נגד לחיצה בטעות): עד איזו שעה וכמה נשאר. זמן שעבר או רחוק - רק הודעה. */
+    private void askTimer(String name, final int minutes, int shkia, int tzeit) {
+        final String label = ZmanTimer.label(name);
+        final long at = Alarms.moment(rd, minutes);
+        long now = System.currentTimeMillis();
+        int state = ZmanTimer.state(at, now);
+        if (state == ZmanTimer.PASSED) {
+            toast(rd == MainActivity.today() ? "הזמן הזה כבר עבר היום." : "הזמן הזה כבר עבר.");
+            return;
+        }
+        if (state == ZmanTimer.FAR) {
+            toast("אפשר להפעיל טיימר רק לזמן שב-24 השעות הקרובות.");
+            return;
+        }
+        String text = "בשעה " + Zmanim.hm(minutes) + ", בעוד " + ZmanTimer.left(at - now) + ".";
+        String rest = ZmanTimer.restDay(DayInfo.of(rd), DayInfo.of(rd + 1), minutes, shkia, tzeit);
+        if (rest != null) text += "\nשימו לב: הטיימר יצלצל ב" + rest + ".";
+        ui.confirm("טיימר עד " + label, text, "הפעלה", "ביטול", new Runnable() {
+            @Override public void run() { startTimer(label, minutes, at); }
+        }, null);
+    }
+
+    private void startTimer(String label, int minutes, long at) {
+        if (ZmanTimer.state(at, System.currentTimeMillis()) != ZmanTimer.READY) {
+            toast("הזמן הזה כבר עבר.");
+            return;
+        }
+        int r = ZmanTimer.start(this, at, label);
+        if (r == ZmanTimer.STARTED) toast("הטיימר הופעל ויצלצל ב-" + Zmanim.hm(minutes));
+        else if (r == ZmanTimer.EXISTS) toast("כבר פועל טיימר לזמן הזה.");
+        else if (r == ZmanTimer.NONE) {
+            ui.message("אין שעון עם טיימר", "כדי להפעיל טיימר מהלוח צריך להתקין את אפליקציית \"שעון\" של עוזר אישי.");
+        }
     }
 
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {

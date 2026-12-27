@@ -24,6 +24,9 @@
         android:protectionLevel="signature" />
     <uses-permission android:name="il.ozerishi.permission.LINK" />
 
+    <!-- טיימר עד אחד מזמני היום, כשאפליקציית השעון של עוזר אישי לא מותקנת (SET_TIMER; ניתנת בלי שאלה) -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
     <!-- ייצוא ליומן המערכת (לוח נפרד משלנו) -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
@@ -31,6 +34,8 @@
     <!-- אנדרואיד 11+: לראות את HebQin ולקרוא את ה-Provider שלו (ייבוא) -->
     <queries>
         <package android:name="com.sec.jewishcalendar" />
+        <!-- אפליקציית השעון של עוזר אישי: טיימר מזמני היום -->
+        <package android:name="il.ozerishi.clock" />
         <!-- בחירת אפליקציית לוח עברי בשם אחר (מכשירים שבהם הלוח המקורי שונה) -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
